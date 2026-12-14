@@ -8,6 +8,10 @@ macro-paths: ["macros"]
 target-path: target
 clean-targets: [target, dbt_packages]
 
+vars:
+  dim_date_start: "2026-01-01"
+  dim_date_end: "2028-01-01"
+
 models:
   logistics_dwh:
     silver:

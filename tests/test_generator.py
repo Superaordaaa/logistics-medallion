@@ -50,3 +50,23 @@ def test_generate_batch_writes_files(tmp_path):
     assert set(paths) == {"customers", "trucks", "routes", "shipments"}
     with open(paths["routes"], newline="") as f:
         assert len(list(csv.DictReader(f))) == len(g.ROUTES)
+
+
+def test_customer_changes_apply_from_effective_date():
+    before = {c["customer_id"]: c for c in g.master_customers(dt.date(2026, 10, 14))}
+    after = {c["customer_id"]: c for c in g.master_customers(dt.date(2026, 10, 15))}
+    assert before["C005"]["tier"] == "C" and after["C005"]["tier"] == "B"
+    latest = {c["customer_id"]: c for c in g.master_customers(dt.date(2026, 12, 10))}
+    assert latest["C005"]["tier"] == "A"
+
+
+def test_shipment_revenue_uses_tier_at_order_date():
+    # C005: tier C sebelum 15 Okt, B sesudahnya -> tarif per km beda
+    def rate(order_date):
+        for r in g._shipments_for_order_date(order_date, order_date):
+            if r["customer_id"] == "C005":
+                km = next(x[3] for x in g.ROUTES if x[0] == r["route_id"])
+                return int(r["revenue"]) / (km * (1 + int(r["weight_kg"]) / 40000))
+        return None
+    assert round(rate(dt.date(2026, 10, 10))) == g.TIER_RATE_PER_KM["C"]
+    assert round(rate(dt.date(2026, 10, 20))) == g.TIER_RATE_PER_KM["B"]

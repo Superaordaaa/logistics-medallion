@@ -7,6 +7,7 @@ Sengaja ada data "kotor" supaya layer silver ada kerjaannya:
   - ~1% baris duplikat persis dalam satu batch
   - casing/spasi status & nama kota nggak konsisten
   - toll_cost kadang kosong
+  - beberapa customer ganti tier/kota/segment di tanggal tertentu (bahan SCD2)
 """
 from __future__ import annotations
 
@@ -51,16 +52,40 @@ def _messy(rng: random.Random, value: str, p: float = 0.05) -> str:
     return value
 
 
+# Perubahan atribut customer (SCD2): (customer_no, berlaku_mulai, kolom, nilai_baru)
+CUSTOMER_CHANGES = [
+    (5, dt.date(2026, 10, 15), "tier", "B"),
+    (12, dt.date(2026, 11, 1), "city", "Jakarta"),
+    (23, dt.date(2026, 11, 20), "segment", "E-commerce"),
+    (31, dt.date(2026, 12, 5), "tier", "A"),
+    (5, dt.date(2026, 12, 10), "tier", "A"),
+]
+
+
+def customer_attrs(i: int, as_of: dt.date) -> dict:
+    """Segment, tier, dan kota customer ke-i yang berlaku pada tanggal as_of."""
+    r = _rng("cust", i)
+    attrs = {
+        "segment": r.choice(SEGMENTS),
+        "tier": r.choice("AABBC"),
+        "city": r.choice(["Jakarta", "Surabaya", "Bekasi", "Semarang"]),
+    }
+    for no, since, col, val in sorted(CUSTOMER_CHANGES, key=lambda c: c[1]):
+        if no == i and since <= as_of:
+            attrs[col] = val
+    return attrs
+
+
 def master_customers(batch_date: dt.date) -> list[dict]:
     rows = []
     for i in range(1, 41):
-        r = _rng("cust", i)
+        a = customer_attrs(i, batch_date)
         rows.append({
             "customer_id": f"C{i:03d}",
             "customer_name": f"PT Pelanggan {i:03d}",
-            "segment": r.choice(SEGMENTS),
-            "tier": r.choice("AABBC"),
-            "city": _messy(_rng("cust-city", i, batch_date), r.choice(["Jakarta", "Surabaya", "Bekasi", "Semarang"])),
+            "segment": a["segment"],
+            "tier": a["tier"],
+            "city": _messy(_rng("cust-city", i, batch_date), a["city"]),
             "updated_at": f"{batch_date} 00:00:00",
         })
     return rows
@@ -106,9 +131,7 @@ def _shipments_for_order_date(order_date: dt.date, as_of: dt.date) -> list[dict]
     for i in range(1, r.randint(150, 250) + 1):
         rid, _, _, km, toll, base_hrs = r.choice(ROUTES)
         cust_id = f"C{r.randint(1, 40):03d}"
-        cr = _rng("cust", int(cust_id[1:]))
-        cr.choice(SEGMENTS)
-        tier = cr.choice("AABBC")  # urutan random sama dengan master_customers
+        tier = customer_attrs(int(cust_id[1:]), order_date)["tier"]  # tier yang berlaku saat order
         truck_id = f"T{r.randint(1, 30):03d}"
         weight_kg = r.randint(500, 18000)
 

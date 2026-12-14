@@ -13,4 +13,12 @@ union all
 select 'dim_customer', count(*),
        md5(string_agg(c::text, ',' order by c::text))
 from gold.dim_customer c
+union all
+select 'dim_customer_history', count(*),
+       md5(string_agg(h::text, ',' order by h::text))
+from gold.dim_customer_history h
+union all
+select 'dim_date', count(*),
+       md5(string_agg(d::text, ',' order by d::text))
+from gold.dim_date d
 order by tbl;  -- union all tanpa order by = urutan acak, bikin diff di CI flaky

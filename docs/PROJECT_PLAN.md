@@ -39,20 +39,20 @@ dan standar production-grade (CI, test, idempotency, observability, ADR).
 ---
 
 ## Fase 0: Setup + CI (minggu 1)
-- [ ] Repo GitHub publik, push skeleton, tag `v0.0-setup`
+- [x] Repo GitHub publik, push skeleton (14 Des) · tag `v0.0-setup` belum
 - [x] `docker compose up -d --build`, Airflow & Postgres sehat (14 Des)
 - [x] Unpause DAG `logistics_medallion`, catchup 1 Des sukses (13 run, 1–13 Des)
-- [ ] Pastikan GitHub Actions `ci` hijau (unit test, dbt build, freshness, incremental, idempotency)
-- [ ] Badge CI di README
+- [x] Pastikan GitHub Actions `ci` hijau (unit test, dbt build, freshness, incremental, idempotency) (run pertama 14 Des)
+- [x] Badge CI di README
 
 **Selesai kalau:** DAG hijau ≥ 3 hari berturut-turut dan CI hijau.
 
 ## Fase 1: Medallion lokal (minggu 1–3)
 - [x] Backfill ±3 bulan: `python scripts/run_local_batch.py --start 2026-09-01 --end 2026-11-30`
 - [x] Query contoh data sebelum vs sesudah silver (bahan post) → `docs/baseline.md`
-- [ ] `dim_date` + snapshot SCD2 `dim_customer`
-- [ ] Superset di compose, dashboard dari `mart_direct_margin_daily`
-- [ ] Cek diagram v0.1 di `docs/architecture/` sesuai kenyataan, update status
+- [x] `dim_date` + SCD2 customer (`dim_customer_history` dari riwayat bronze, bukan snapshot: ADR-0006)
+- [x] Superset di compose, dashboard dari `mart_direct_margin_daily` (`bi/bootstrap.py`, screenshot `docs/img/superset_direct_margin.png`)
+- [x] Cek diagram v0.1 di `docs/architecture/` sesuai kenyataan, update status
 - [x] Catat baseline: waktu `dbt build`, jumlah baris tiap layer → `docs/baseline.md`
 
 **Selesai kalau:** dashboard jalan + README lengkap → `v0.1-postgres-local`.
@@ -126,14 +126,14 @@ Eksekusi (Free Trial):
 **Selesai kalau:** pipeline harian jalan full di GCP + bisa dibangun ulang dari `terraform apply` → `v0.6-gcp`. (ADR-0004)
 
 ## Fase 7: Production-grade (berjalan paralel, finalisasi minggu 17–19)
-Kodenya sudah ada, **belum terbukti jalan** (centang setelah CI hijau di GitHub / dicek manual):
-- [ ] GitHub Actions CI: unit test, dbt build + test, freshness, incremental run
-- [ ] Unit test generator & loader (`pytest`)
-- [ ] Idempotency check: re-run batch yang sama → fingerprint gold identik (✅ lokal 14 Des, belum di CI)
-- [ ] Incremental = full rebuild (✅ lokal 14 Des via `--full-refresh`; bisa dijadikan step CI)
-- [ ] `dbt source freshness` di bronze (✅ lokal 14 Des, belum di CI)
-- [x] ADR 0001–0005 ditulis
-- [ ] `sqlfluff` lint jalan (config sudah ada, belum blocking)
+Sudah terbukti (CI GitHub hijau sejak 14 Des, kecuali yang ditandai):
+- [x] GitHub Actions CI: unit test, dbt build + test, freshness, incremental run
+- [x] Unit test generator & loader (`pytest`, 9 test)
+- [x] Idempotency check: re-run batch yang sama → fingerprint gold identik (lokal + CI)
+- [x] Incremental = full rebuild (baru lokal via `--full-refresh`; belum jadi step CI)
+- [x] `dbt source freshness` di bronze (lokal + CI)
+- [x] ADR 0001–0006 ditulis
+- [x] `sqlfluff` lint jalan di CI (belum blocking; run pertama: 49 pelanggaran di 8 model, 35 di antaranya LT01 spasi)
 
 Sisa:
 - [ ] Rapikan lint → jadikan step CI blocking
