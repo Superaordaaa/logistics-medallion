@@ -62,10 +62,10 @@ dbt source freshness --profiles-dir . --target local
 - Commit kecil & deskriptif; satu fase = satu (atau beberapa) PR + git tag sesuai plan
 
 ## Status saat ini (14 Des 2026)
-- Fase 0 jalan di laptop: image Airflow ke-build, stack sehat, DAG catchup 1–13 Des sukses. Belum: repo GitHub, CI di GitHub, badge.
+- Fase 0 jalan: stack sehat, DAG catchup 1–13 Des sukses, repo public `Superaordaaa/logistics-medallion`, CI GitHub hijau. Belum: tag `v0.0-setup`.
 - Fase 1 sebagian: backfill Sep–Nov, `dbt build` 29/29 hijau, freshness lolos, idempotency & incremental = full rebuild
   terbukti lokal, baseline di `docs/baseline.md`. Belum: `dim_date`, SCD2 `dim_customer`, Superset, cek diagram.
-- Belum diuji: target BigQuery, sqlfluff, `pytest` (pytest di laptop rusak: modul `pygments` hilang).
+- Belum diuji: target BigQuery. sqlfluff jalan di CI tapi masih 49 pelanggaran (belum blocking).
 - Fase 5–6 (Kafka, Spark, GCP): Audra mau ngerjain sendiri. Claude jelaskan konsep, kasih langkah kecil, review hasil;
   jangan tulis & jalankan sendiri kecuali diminta.
 - Gaya bahasa dokumen: Bahasa Indonesia santai-profesional; identifier & kode dalam bahasa Inggris.

@@ -39,11 +39,11 @@ dan standar production-grade (CI, test, idempotency, observability, ADR).
 ---
 
 ## Fase 0: Setup + CI (minggu 1)
-- [ ] Repo GitHub publik, push skeleton, tag `v0.0-setup`
+- [x] Repo GitHub publik, push skeleton (14 Des) · tag `v0.0-setup` belum
 - [x] `docker compose up -d --build`, Airflow & Postgres sehat (14 Des)
 - [x] Unpause DAG `logistics_medallion`, catchup 1 Des sukses (13 run, 1–13 Des)
-- [ ] Pastikan GitHub Actions `ci` hijau (unit test, dbt build, freshness, incremental, idempotency)
-- [ ] Badge CI di README
+- [x] Pastikan GitHub Actions `ci` hijau (unit test, dbt build, freshness, incremental, idempotency) (run pertama 14 Des)
+- [x] Badge CI di README
 
 **Selesai kalau:** DAG hijau ≥ 3 hari berturut-turut dan CI hijau.
 
@@ -126,14 +126,14 @@ Eksekusi (Free Trial):
 **Selesai kalau:** pipeline harian jalan full di GCP + bisa dibangun ulang dari `terraform apply` → `v0.6-gcp`. (ADR-0004)
 
 ## Fase 7: Production-grade (berjalan paralel, finalisasi minggu 17–19)
-Kodenya sudah ada, **belum terbukti jalan** (centang setelah CI hijau di GitHub / dicek manual):
-- [ ] GitHub Actions CI: unit test, dbt build + test, freshness, incremental run
-- [ ] Unit test generator & loader (`pytest`)
-- [ ] Idempotency check: re-run batch yang sama → fingerprint gold identik (✅ lokal 14 Des, belum di CI)
-- [ ] Incremental = full rebuild (✅ lokal 14 Des via `--full-refresh`; bisa dijadikan step CI)
-- [ ] `dbt source freshness` di bronze (✅ lokal 14 Des, belum di CI)
+Sudah terbukti (CI GitHub hijau sejak 14 Des, kecuali yang ditandai):
+- [x] GitHub Actions CI: unit test, dbt build + test, freshness, incremental run
+- [x] Unit test generator & loader (`pytest`, 9 test)
+- [x] Idempotency check: re-run batch yang sama → fingerprint gold identik (lokal + CI)
+- [x] Incremental = full rebuild (baru lokal via `--full-refresh`; belum jadi step CI)
+- [x] `dbt source freshness` di bronze (lokal + CI)
 - [x] ADR 0001–0005 ditulis
-- [ ] `sqlfluff` lint jalan (config sudah ada, belum blocking)
+- [x] `sqlfluff` lint jalan di CI (belum blocking; run pertama: 49 pelanggaran di 8 model, 35 di antaranya LT01 spasi)
 
 Sisa:
 - [ ] Rapikan lint → jadikan step CI blocking
