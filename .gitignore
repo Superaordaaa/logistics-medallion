@@ -7,3 +7,4 @@ dbt/logistics_dwh/target/
 dbt/logistics_dwh/logs/
 dbt/logistics_dwh/dbt_packages/
 __pycache__/
+dbt/logistics_dwh/.user.yml
