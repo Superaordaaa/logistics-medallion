@@ -6,7 +6,7 @@ Jalankan dari host setelah `docker compose --profile bi up -d --build superset`:
     python bi/bootstrap.py
 
 Env (opsional): SUPERSET_URL (default http://localhost:8088), SUPERSET_USER / SUPERSET_PASSWORD (admin/admin),
-DWH_PG_* untuk koneksi dari container Superset ke Postgres (default host `postgres`, port internal 5432).
+SUPERSET_DWH_URI untuk koneksi dari container Superset ke Postgres (default postgres:5432, db/user `dwh`).
 
 Rasio (margin %, late rate, rata-rata transit) didefinisikan sebagai metric SUM/SUM di dataset. Kolom rasio per
 baris di mart tidak dipakai langsung, karena AVG atas rasio salah begitu datanya di-group per segment/route/hari.
@@ -25,13 +25,8 @@ USER = os.environ.get("SUPERSET_USER", "admin")
 PASSWORD = os.environ.get("SUPERSET_PASSWORD", "admin")
 
 DB_NAME = "dwh (Postgres lokal)"
-DB_URI = "postgresql+psycopg2://{u}:{p}@{h}:{port}/{db}".format(
-    u=os.environ.get("DWH_PG_USER", "dwh"),
-    p=os.environ.get("DWH_PG_PASSWORD", "dwh"),
-    h=os.environ.get("DWH_PG_HOST", "postgres"),
-    port=os.environ.get("DWH_PG_PORT", "5432"),
-    db=os.environ.get("DWH_PG_DB", "dwh"),
-)
+# URI dilihat dari dalam container Superset (host `postgres`, port internal 5432), bukan dari host (localhost:5433).
+DB_URI = os.environ.get("SUPERSET_DWH_URI", "postgresql+psycopg2://dwh:dwh@postgres:5432/dwh")
 SCHEMA, TABLE = "gold", "mart_direct_margin_daily"
 DASH_TITLE, DASH_SLUG = "Direct Margin Harian", "direct-margin"
 
