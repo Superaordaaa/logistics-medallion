@@ -1,0 +1,28 @@
+version: 2
+
+models:
+  - name: fct_shipment
+    description: Grain = 1 shipment, status & biaya terbaru.
+    columns:
+      - name: shipment_id
+        tests: [unique, not_null]
+      - name: total_cost
+        tests: [not_null]
+
+  - name: dim_customer
+    columns:
+      - name: customer_id
+        tests: [unique, not_null]
+
+  - name: dim_truck
+    columns:
+      - name: truck_id
+        tests: [unique, not_null]
+
+  - name: dim_route
+    columns:
+      - name: route_id
+        tests: [unique, not_null]
+
+  - name: mart_direct_margin_daily
+    description: Margin harian per segment, tier, dan rute — sumber dashboard.

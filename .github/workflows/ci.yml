@@ -1,0 +1,76 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  pipeline:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: airflow
+          POSTGRES_PASSWORD: airflow
+          POSTGRES_DB: airflow
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U airflow"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+
+    env:
+      DWH_TARGET: local
+      DWH_PG_HOST: localhost
+      DWH_PG_PORT: "5432"
+      DWH_PG_DB: dwh
+      DWH_PG_USER: dwh
+      DWH_PG_PASSWORD: dwh
+      DBT_DIR: dbt/logistics_dwh
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install deps
+        run: pip install -r requirements-dev.txt
+
+      - name: Unit tests
+        run: pytest -q
+
+      - name: Init DWH (db + schema)
+        run: PGPASSWORD=airflow psql -h localhost -U airflow -d airflow -v ON_ERROR_STOP=1 -f sql/init/01_init_dwh.sql
+
+      - name: Load bronze (3 hari)
+        run: python scripts/run_local_batch.py --start 2026-12-01 --end 2026-12-03
+
+      - name: dbt build (silver + gold + tests)
+        run: dbt build --project-dir $DBT_DIR --profiles-dir $DBT_DIR --target local
+
+      - name: dbt source freshness
+        run: dbt source freshness --project-dir $DBT_DIR --profiles-dir $DBT_DIR --target local
+
+      - name: Incremental run (hari ke-4)
+        run: |
+          python scripts/run_local_batch.py --start 2026-12-04
+          dbt build --project-dir $DBT_DIR --profiles-dir $DBT_DIR --target local
+
+      - name: Idempotency check (re-run hari ke-4 harus identik)
+        run: |
+          export PGPASSWORD=dwh
+          psql -h localhost -U dwh -d dwh -tA -f scripts/gold_fingerprint.sql > before.txt
+          sleep 1
+          python scripts/run_local_batch.py --start 2026-12-04
+          dbt build --project-dir $DBT_DIR --profiles-dir $DBT_DIR --target local
+          psql -h localhost -U dwh -d dwh -tA -f scripts/gold_fingerprint.sql > after.txt
+          cat before.txt
+          diff before.txt after.txt && echo "Idempotent ✅"
+
+      - name: SQL lint (belum blocking)
+        continue-on-error: true
+        run: sqlfluff lint $DBT_DIR/models

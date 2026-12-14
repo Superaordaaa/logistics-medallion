@@ -1,0 +1,18 @@
+[sqlfluff]
+templater = dbt
+dialect = postgres
+max_line_length = 120
+# group by 1,2,3 dipakai sengaja di mart
+exclude_rules = ambiguous.column_references
+
+[sqlfluff:templater:dbt]
+project_dir = dbt/logistics_dwh
+profiles_dir = dbt/logistics_dwh
+profile = logistics_dwh
+target = local
+
+[sqlfluff:rules:capitalisation.keywords]
+capitalisation_policy = lower
+
+[sqlfluff:layout:type:alias_expression]
+spacing_before = align

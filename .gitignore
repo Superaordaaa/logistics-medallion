@@ -1,0 +1,9 @@
+.env
+keys/*.json
+data/landing/
+logs/*
+!logs/.gitkeep
+dbt/logistics_dwh/target/
+dbt/logistics_dwh/logs/
+dbt/logistics_dwh/dbt_packages/
+__pycache__/

@@ -1,0 +1,14 @@
+# Architecture Decision Records
+
+Catatan singkat keputusan arsitektur: konteks, keputusan, konsekuensi.
+Status: `Accepted` / `Proposed` / `Superseded by ADR-xxxx`.
+
+| ADR | Judul | Status |
+|---|---|---|
+| [0001](0001-bronze-append-only.md) | Bronze append-only, semua kolom teks | Accepted |
+| [0002](0002-dual-target-dbt.md) | Satu codebase dbt untuk Postgres & BigQuery | Accepted |
+| [0003](0003-finops-before-migration.md) | FinOps dibangun sebelum migrasi | Accepted |
+| [0004](0004-cloud-run-over-composer.md) | Cloud Run + Scheduler, bukan Cloud Composer | Proposed |
+| [0005](0005-spark-scope.md) | Spark hanya untuk telemetri besar & streaming | Proposed |
+
+Template: salin file mana pun, ganti nomor & isi.

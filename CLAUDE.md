@@ -1,0 +1,68 @@
+# CLAUDE.md
+
+Konteks buat Claude Code. Baca ini dulu sebelum ngubah apa pun.
+
+## Project
+Portfolio data engineering: pipeline batch logistik (data fiktif dari generator) dengan arsitektur medallion.
+Alur cerita **harus tetap dari lokal dulu**: Postgres lokal → BigQuery sandbox → Spark/Kafka → full GCP serverless → `v1.0`.
+Repo ini dipamerin di GitHub + seri post LinkedIn, jadi kejelasan, dokumentasi, dan riwayat commit/PR penting.
+
+- Rencana & checklist per fase: `docs/PROJECT_PLAN.md` (sumber kebenaran untuk "lagi di fase apa")
+- Arsitektur & diagram: `docs/architecture/README.md`
+- Keputusan arsitektur: `docs/adr/` (bikin ADR baru untuk keputusan besar)
+
+## Aturan keras
+1. **Budget Rp0.** Jangan tambah resource cloud berbayar / yang nyala 24 jam. Jangan sarankan upgrade billing.
+   BigQuery: selalu hormati `maximum_bytes_billed`, hindari `SELECT *` di tabel besar.
+2. **SQL dbt harus portable** Postgres ↔ BigQuery (ADR-0002). Jangan pakai `QUALIFY`, `::cast`, `ILIKE`,
+   `STRUCT`, `DISTINCT ON`, dsb. Pakai cross-db macro dbt (`dbt.type_numeric()`, `dbt.datediff()`, `dbt.concat()`)
+   dan helper di `macros/clean.sql`. Fitur khas engine → `adapter.dispatch` atau `config()` per target.
+3. **Bronze append-only** (ADR-0001): tanpa DELETE/UPDATE/MERGE. Dedupe di silver.
+4. **Data fiktif saja.** Jangan pernah pakai/meniru data, nama tabel, atau logika internal perusahaan mana pun.
+5. **Spark hanya untuk telemetri besar & streaming** (ADR-0005). Shipment/master tetap dbt.
+6. Logika di Python/dbt, bukan di orchestrator (Airflow / Workflows cuma memanggil).
+7. Jangan commit `.env`, `keys/*.json`, `data/landing/`.
+
+## Struktur
+```
+dags/                     Airflow DAG (logistics_medallion)
+include/generator/        generator data, deterministik per tanggal, sengaja kotor
+include/loader/           load CSV → bronze (DWH_TARGET=local: Postgres COPY, bq: BigQuery load job)
+dbt/logistics_dwh/        dbt project, profiles.yml punya target local & bq
+scripts/                  run_local_batch.py (generate+load tanpa Airflow), gold_fingerprint.sql
+tests/                    pytest
+sql/init/                 init db dwh + schema bronze/silver/gold
+streaming/                rencana Fase 5 (Spark + Kafka)
+.github/workflows/ci.yml  CI
+```
+
+## Perintah
+```bash
+# stack lokal
+cp .env.example .env && docker compose up -d --build        # Airflow http://localhost:8080 (admin/admin)
+
+# unit test
+pip install -r requirements-dev.txt && pytest -q
+
+# generate + load bronze tanpa Airflow (butuh Postgres dari compose di localhost:5433)
+DWH_PG_HOST=localhost DWH_PG_PORT=5433 python scripts/run_local_batch.py --start 2026-12-01 --end 2026-12-03
+
+# dbt
+cd dbt/logistics_dwh && dbt build --profiles-dir . --target local
+dbt source freshness --profiles-dir . --target local
+```
+
+## Definition of done (tiap perubahan)
+- `pytest` hijau, `dbt build` hijau di target `local`
+- Kalau nyentuh model gold: cek idempotency (fingerprint gold sama setelah re-run batch yang sama)
+  dan hasil incremental = full rebuild
+- Model/kolom baru punya test di `_silver.yml` / `_gold.yml`
+- Update checklist di `docs/PROJECT_PLAN.md`; kalau ada keputusan arsitektur baru → ADR baru;
+  kalau arsitektur berubah → update diagram di `docs/architecture/`
+- Commit kecil & deskriptif; satu fase = satu (atau beberapa) PR + git tag sesuai plan
+
+## Status saat ini
+- Fase 0 belum dijalankan di laptop: skeleton, CI, unit test, ADR 0001–0005, dokumen arsitektur sudah ada.
+- Model silver/gold sudah diverifikasi jalan di Postgres 16 (render manual). Workflow CI belum pernah jalan di GitHub.
+- Belum diuji sama sekali: build image Airflow, target BigQuery, sqlfluff (lint belum blocking).
+- Gaya bahasa dokumen: Bahasa Indonesia santai-profesional; identifier & kode dalam bahasa Inggris.

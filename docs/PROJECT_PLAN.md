@@ -1,0 +1,189 @@
+# Project Plan: logistics-medallion
+
+**Tujuan:** pipeline batch logistik dengan arsitektur medallion yang tumbuh bertahap:
+**laptop (Postgres) → BigQuery → Spark untuk data besar & streaming → full GCP serverless**, dengan biaya terukur di setiap langkah
+dan standar production-grade (CI, test, idempotency, observability, ADR).
+
+**Ritme:** side project malam/weekend, ±6–8 jam/minggu, 1 post LinkedIn per minggu.
+**Mulai:** 15 Des 2026 · **Fase 0–4:** ± pertengahan Feb 2027 · **Fase 5–7:** ± akhir Apr 2027.
+
+---
+
+## 💸 Aturan budget Rp0
+
+1. Fase 0–5 hanya pakai laptop + **BigQuery sandbox** (tanpa kartu kredit, nggak bisa ketagih).
+2. Fase 6 pakai **Free Trial $300 / 90 hari**. **Jangan pernah klik "Upgrade to paid account".**
+3. Daftar Free Trial **baru di awal Fase 6**, setelah Terraform & container siap (jam 90 hari nggak bisa di-pause).
+4. Nggak ada resource yang nyala 24 jam: no Composer permanen, no Cloud SQL, no VM.
+5. Region cloud `us-central1` + dataset BigQuery `US` (free tier GCS berlaku di region US tertentu, cek ulang saat setup).
+6. Budget alert $5 + counter FinOps + `maximum_bytes_billed`. Alert cuma memberi tahu, rem aslinya ada di guard.
+7. Selesai demo → rekam/screenshot → `terraform destroy`.
+
+---
+
+## Ringkasan fase
+
+| Fase | Minggu | Hasil | Git tag | Biaya |
+|---|---|---|---|---|
+| 0. Setup + CI | 1 | Stack jalan, CI hijau | `v0.0-setup` | Rp0 |
+| 1. Medallion lokal | 1–3 | Bronze/silver/gold + dashboard di Postgres | `v0.1-postgres-local` | Rp0 |
+| 2. FinOps foundation | 4 | Guard dry-run, counter usage, alert Discord | `v0.2-finops` | Rp0 |
+| 3. Migrasi ke BigQuery | 5–6 | Target `bq` jalan + rekonsiliasi lolos | `v0.3-bq-migration` | Rp0 (sandbox) |
+| 4. Optimasi BigQuery | 7 | Partition/cluster + angka before/after | `v0.4-bq-optimized` | Rp0 (sandbox) |
+| 5. Spark + Kafka | 8–12 | Spark batch telemetri besar + Structured Streaming | `v0.5-spark-streaming` | Rp0 |
+| 6. Full GCP serverless | 13–16 | Terraform + Cloud Run + GCS + Pub/Sub + Dataproc Serverless | `v0.6-gcp` | Kredit trial |
+| 7. Production-grade | 17–19* | Contracts, observability, backfill, lint blocking | `v1.0` | Rp0 |
+
+\* Sebagian Fase 7 sudah jalan sejak awal (lihat daftar di bawah).
+
+---
+
+## Fase 0: Setup + CI (minggu 1)
+- [ ] Repo GitHub publik, push skeleton, tag `v0.0-setup`
+- [ ] `docker compose up -d --build`, Airflow & Postgres sehat
+- [ ] Unpause DAG `logistics_medallion`, catchup 1 Des sukses
+- [ ] Pastikan GitHub Actions `ci` hijau (unit test, dbt build, freshness, incremental, idempotency)
+- [ ] Badge CI di README
+
+**Selesai kalau:** DAG hijau ≥ 3 hari berturut-turut dan CI hijau.
+
+## Fase 1: Medallion lokal (minggu 1–3)
+- [ ] Backfill ±3 bulan: `python scripts/run_local_batch.py --start 2026-09-01 --end 2026-11-30`
+- [ ] Query contoh data sebelum vs sesudah silver (bahan post)
+- [ ] `dim_date` + snapshot SCD2 `dim_customer`
+- [ ] Superset di compose, dashboard dari `mart_direct_margin_daily`
+- [ ] Cek diagram v0.1 di `docs/architecture/` sesuai kenyataan, update status
+- [ ] Catat baseline: waktu `dbt build`, jumlah baris tiap layer
+
+**Selesai kalau:** dashboard jalan + README lengkap → `v0.1-postgres-local`.
+
+## Fase 2: FinOps foundation (minggu 4)
+- [ ] `ops/bq_guard.py`: dry-run sebelum query, tolak kalau > limit (minimum billing 10 MB dihitung)
+- [ ] Dataset `ops` + `ops.bq_usage_daily` dari `INFORMATION_SCHEMA.JOBS_BY_PROJECT` (`total_bytes_billed`)
+- [ ] Storage dari `INFORMATION_SCHEMA.TABLE_STORAGE` vs jatah 10 GiB
+- [ ] Proyeksi akhir bulan + simulasi USD ($6.25/TiB di atas 1 TiB)
+- [ ] DAG `bq_cost_monitor` → Discord (✅ aman / ⚠️ proyeksi > 70%)
+- [ ] Panel dashboard: kumulatif harian vs batas 1 TiB
+
+**Selesai kalau:** alert kekirim, proyeksi masuk akal → `v0.2-finops`. (ADR-0003)
+
+## Fase 3: Migrasi ke BigQuery (minggu 5–6)
+- [ ] Project sandbox + service account (Data Editor + Job User)
+- [ ] `DWH_TARGET=bq`, jalankan DAG. Cek MERGE `fct_shipment` (fallback `fct_materialization: table`)
+- [ ] Script rekonsiliasi Postgres vs BigQuery: row count + revenue/margin per hari harus identik
+- [ ] Rekonsiliasi jadi task di DAG
+- [ ] `docs/migration.md` + Pull Request "Migrate DWH target from Postgres to BigQuery"
+
+**Selesai kalau:** rekonsiliasi 100% cocok → `v0.3-bq-migration`. (ADR-0002)
+
+## Fase 4: Optimasi BigQuery (minggu 7)
+- [ ] Partition `fct_shipment` by `order_date`, cluster by `route_id`, `customer_id` (config khusus target `bq`)
+- [ ] Bytes scanned query dashboard sebelum vs sesudah (dari counter Fase 2)
+- [ ] Waktu `dbt build` Postgres vs BigQuery
+- [ ] Tabel hasil di README
+
+**Selesai kalau:** angka before/after jelas → `v0.4-bq-optimized`.
+
+## Fase 5: Spark + Kafka (minggu 8–12)
+Lihat `streaming/README.md` dan ADR-0005. Jalankan per profile compose biar RAM laptop kuat
+(matikan Superset/Kafka saat nggak dipakai).
+
+**5a. Spark batch: telemetri GPS (minggu 8–9)**
+- [ ] Generator telemetri: ping GPS tiap truk per 1 menit, histori 3–6 bulan (± 50–100 juta baris, Parquet, partisi per tanggal)
+- [ ] Service `spark` (profile `spark`, image resmi `apache/spark`, local mode) + job PySpark dipanggil dari Airflow
+- [ ] Job `telemetry_daily`: jarak tempuh, jam jalan vs idle, kecepatan rata-rata/maks, deteksi stop > 30 menit per truk per hari
+- [ ] Output Parquet → load job ke `bronze.raw_truck_daily` → dbt gold `fct_truck_utilization` (join `fct_shipment`)
+- [ ] Benchmark & tulis hasil: Spark vs Postgres vs BigQuery untuk agregasi yang sama (waktu, bytes scanned)
+- [ ] Tuning dasar: partition pruning, `repartition` vs `coalesce`, ukuran file output, broadcast join dim truk
+
+**5b. Kafka + Spark Structured Streaming (minggu 10–12)**
+- [ ] Producer event GPS/status truk → topic `truck-events`
+- [ ] Spark Structured Streaming: baca Kafka, parsing JSON + schema, watermark 10 menit, window 5 menit per truk
+- [ ] Sink micro-batch Parquet (`trigger(processingTime='5 minutes')`) + checkpoint → landing → load job ke `bronze.raw_truck_events`
+- [ ] Model gold: posisi terakhir truk, alert truk berhenti lama, SLA keterlambatan
+- [ ] Uji exactly-once sederhana: matikan job di tengah, nyalakan lagi dari checkpoint, data nggak dobel
+- [ ] Dampak ke counter FinOps (jumlah load job & bytes naik)
+
+**Selesai kalau:** batch telemetri + stream jalan end-to-end, benchmark tertulis → `v0.5-spark-streaming`.
+
+## Fase 6: Full GCP serverless (minggu 13–16)
+Persiapan (masih gratis, sebelum daftar trial):
+- [ ] `Dockerfile` job (generator + loader + dbt), test jalan lokal
+- [ ] `infra/` Terraform: GCS bucket landing, dataset BigQuery, Artifact Registry, Cloud Run Jobs,
+      Cloud Scheduler, Workflows, service account + IAM minimal, budget alert
+- [ ] Loader: tambah mode load dari GCS (`load_table_from_uri`)
+
+Eksekusi (Free Trial):
+- [ ] Daftar Free Trial, `terraform apply`
+- [ ] Workflows: generate → load → dbt build, dijadwal harian
+- [ ] Ganti Kafka lokal → **Pub/Sub** (topic + subscription pull, micro-batch tetap)
+- [ ] Job Spark telemetri → **Dataproc Serverless** (bayar per batch, data di GCS, output ke BigQuery via spark-bigquery connector). Jalankan beberapa kali buat demo + catat biaya per run
+- [ ] Auth via service account bawaan Cloud Run (tanpa file key)
+- [ ] Looker Studio dari dataset `gold`
+- [ ] (Opsional, singkat) Coba Composer → catat biaya/jam → hapus
+- [ ] Rekam demo, screenshot, `terraform destroy`
+
+**Selesai kalau:** pipeline harian jalan full di GCP + bisa dibangun ulang dari `terraform apply` → `v0.6-gcp`. (ADR-0004)
+
+## Fase 7: Production-grade (berjalan paralel, finalisasi minggu 17–19)
+Kodenya sudah ada, **belum terbukti jalan** (centang setelah CI hijau di GitHub / dicek manual):
+- [ ] GitHub Actions CI: unit test, dbt build + test, freshness, incremental run
+- [ ] Unit test generator & loader (`pytest`)
+- [ ] Idempotency check: re-run batch yang sama → fingerprint gold identik
+- [ ] Incremental = full rebuild (belum diverifikasi; bisa dijadikan step CI)
+- [ ] `dbt source freshness` di bronze
+- [x] ADR 0001–0005 ditulis
+- [ ] `sqlfluff` lint jalan (config sudah ada, belum blocking)
+
+Sisa:
+- [ ] Rapikan lint → jadikan step CI blocking
+- [ ] dbt **model contracts** di gold (kolom + tipe dikunci), uji skenario source nambah kolom / ganti tipe
+- [ ] Step CI "incremental vs full rebuild harus identik"
+- [ ] Observability: SLA per tabel, alert Discord kalau freshness `warn`/`error`, metrik run DAG ke Prometheus/Grafana
+- [ ] Silver incremental by `_batch_date` (biar nggak scan bronze penuh, lihat ADR-0001)
+- [ ] Prosedur backfill terdokumentasi (`docs/runbook.md`): backfill, re-run, rollback
+- [ ] `dbt docs generate` → publish ke GitHub Pages (lineage graph)
+
+- [ ] Update `docs/architecture/` (status, diagram final) + isi bagian Retrospective
+- [ ] Gambar "evolusi arsitektur v0 → v1" satu halaman (bahan post #14)
+
+**Selesai kalau:** semua step CI blocking & hijau, runbook ada, retrospective tertulis → `v1.0`.
+
+---
+
+## Rencana post LinkedIn
+
+| # | Topik | Setelah |
+|---|---|---|
+| 1 | Kickoff + arsitektur, dari laptop sampai cloud | Fase 0 |
+| 2 | Generator data logistik yang sengaja "kotor" | Fase 1 |
+| 3 | Silver layer & data quality | Fase 1 |
+| 4 | Gold layer + dashboard | Fase 1 |
+| 5 | FinOps: counter & proyeksi biaya sebelum migrasi | Fase 2 |
+| 6 | Migrasi ke BigQuery: yang berubah vs nggak | Fase 3 |
+| 7 | Validasi migrasi: rekonsiliasi angka | Fase 3 |
+| 8 | Optimasi: partition/cluster, bytes before vs after | Fase 4 |
+| 9 | Spark: kapan perlu Spark, kapan cukup SQL (benchmark telemetri) | Fase 5a |
+| 10 | Kafka + Spark Structured Streaming: watermark & checkpoint | Fase 5b |
+| 11 | Full GCP pakai Terraform dengan budget Rp0 | Fase 6 |
+| 12 | Composer vs Cloud Run, Spark lokal vs Dataproc Serverless | Fase 6 |
+| 13 | Production-grade: CI, idempotency, contracts, ADR | Fase 7 |
+| 14 | Architecture retrospective: evolusi v0 → v1, trade-off, apa yang bakal diubah | Akhir Fase 7 |
+
+Versi ringkas (9 post): 1+2, 3+4, 5, 6+7, 8, 9+10, 11+12, 13, 14.
+
+**Sudut pandang arsitektur di tiap post:** selipkan 1 paragraf "Keputusan & trade-off" dari ADR terkait,
+plus diagram fase dari `docs/architecture/`.
+
+## Risiko & mitigasi
+| Risiko | Mitigasi |
+|---|---|
+| Sandbox nolak DML (MERGE) | Bronze append-only; `fct_materialization: table` |
+| Table expire 60 hari | Semua bisa di-rebuild dari generator + dbt |
+| Jatah 1 TiB / 10 GiB habis | Guard dry-run, `maximum_bytes_billed`, alert Discord |
+| Kredit trial habis / ketagih | Nggak pernah upgrade, no resource 24 jam, budget alert, `terraform destroy` |
+| 90 hari trial kebuang | Daftar trial setelah persiapan Fase 6 selesai |
+| Data mirip data kantor | Semua data & nama dari generator, murni fiktif |
+| RAM laptop nggak kuat (Airflow + Spark + Kafka) | Profile compose terpisah, Spark local mode, driver memory dibatasi, data dikecilin dulu |
+| Dataproc ngabisin kredit | Dataproc Serverless (bukan cluster), jalan beberapa kali aja, cek biaya per run |
+| Waktu habis buat kerjaan utama | 5b opsional; tiap fase punya tag yang udah bisa dipamerin |

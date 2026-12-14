@@ -1,0 +1,32 @@
+version: 2
+
+models:
+  - name: stg_shipments
+    columns:
+      - name: shipment_id
+        tests: [unique, not_null]
+      - name: status
+        tests:
+          - accepted_values:
+              values: [CREATED, IN_TRANSIT, DELIVERED, CANCELLED]
+      - name: customer_id
+        tests:
+          - relationships: {to: ref('stg_customers'), field: customer_id}
+      - name: route_id
+        tests:
+          - relationships: {to: ref('stg_routes'), field: route_id}
+
+  - name: stg_customers
+    columns:
+      - name: customer_id
+        tests: [unique, not_null]
+
+  - name: stg_trucks
+    columns:
+      - name: truck_id
+        tests: [unique, not_null]
+
+  - name: stg_routes
+    columns:
+      - name: route_id
+        tests: [unique, not_null]

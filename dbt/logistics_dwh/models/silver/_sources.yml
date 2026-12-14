@@ -1,0 +1,15 @@
+version: 2
+
+sources:
+  - name: bronze
+    schema: bronze
+    # _loaded_at disimpan sebagai teks UTC 'YYYY-MM-DD HH:MM:SS'
+    loaded_at_field: "cast(_loaded_at as {{ dbt.type_timestamp() }})"
+    freshness:
+      warn_after: {count: 26, period: hour}
+      error_after: {count: 50, period: hour}
+    tables:
+      - name: raw_customers
+      - name: raw_trucks
+      - name: raw_routes
+      - name: raw_shipments

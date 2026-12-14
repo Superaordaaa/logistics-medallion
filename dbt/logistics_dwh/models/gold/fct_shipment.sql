@@ -1,0 +1,38 @@
+{#
+  Incremental: ambil baris silver yang ke-load di batch terbaru, upsert by shipment_id.
+  - Postgres  : delete+insert
+  - BigQuery  : merge (DML). Kalau sandbox kamu nolak DML, jalankan:
+      dbt build --vars '{fct_materialization: table}'
+#}
+{{ config(
+    materialized=var('fct_materialization', 'incremental'),
+    unique_key='shipment_id'
+) }}
+
+select
+    s.shipment_id,
+    s.order_date,
+    s.customer_id,
+    s.truck_id,
+    s.route_id,
+    s.status,
+    s.weight_kg,
+    s.pickup_at,
+    s.delivered_at,
+    {{ dbt.datediff('s.pickup_at', 's.delivered_at', 'hour') }}          as transit_hours,
+    r.base_hours,
+    s.revenue,
+    s.fuel_cost,
+    coalesce(s.toll_cost, r.standard_toll_cost)                          as toll_cost,
+    s.driver_cost,
+    s.fuel_cost + coalesce(s.toll_cost, r.standard_toll_cost) + s.driver_cost
+                                                                         as total_cost,
+    s.revenue - (s.fuel_cost + coalesce(s.toll_cost, r.standard_toll_cost) + s.driver_cost)
+                                                                         as direct_margin,
+    s._loaded_at
+from {{ ref('stg_shipments') }} s
+left join {{ ref('stg_routes') }} r on s.route_id = r.route_id
+
+{% if is_incremental() %}
+where s._loaded_at >= (select max(_loaded_at) from {{ this }})
+{% endif %}
