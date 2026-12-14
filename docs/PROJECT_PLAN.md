@@ -51,7 +51,7 @@ dan standar production-grade (CI, test, idempotency, observability, ADR).
 - [x] Backfill ±3 bulan: `python scripts/run_local_batch.py --start 2026-09-01 --end 2026-11-30`
 - [x] Query contoh data sebelum vs sesudah silver (bahan post) → `docs/baseline.md`
 - [x] `dim_date` + SCD2 customer (`dim_customer_history` dari riwayat bronze, bukan snapshot: ADR-0006)
-- [ ] Superset di compose, dashboard dari `mart_direct_margin_daily` (service `superset` profile `bi` sudah ditulis; belum jalan karena pull image dari Docker Hub timeout 14 Des)
+- [x] Superset di compose, dashboard dari `mart_direct_margin_daily` (`bi/bootstrap.py`, screenshot `docs/img/superset_direct_margin.png`)
 - [x] Cek diagram v0.1 di `docs/architecture/` sesuai kenyataan, update status
 - [x] Catat baseline: waktu `dbt build`, jumlah baris tiap layer → `docs/baseline.md`
 

@@ -195,7 +195,7 @@ erDiagram
 ## 7. Status
 | Versi | Status |
 |---|---|
-| v0.1 lokal | 🟡 jalan di laptop & CI hijau (14 Des 2026): bronze → silver → gold, SCD2, `dim_date`. Dashboard Superset sudah ada di compose (profile `bi`), belum diverifikasi |
+| v0.1 lokal | 🟡 jalan di laptop & CI hijau (14 Des 2026): bronze → silver → gold, SCD2, `dim_date`, dashboard Superset (`bi/bootstrap.py`, angka dicek sama dengan SQL langsung). Tinggal merge PR + tag |
 | v0.2–v1.0 | ⚪ belum mulai |
 
 ## 8. Retrospective

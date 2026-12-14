@@ -23,6 +23,7 @@ include/generator/  data generator, deterministik per tanggal, sengaja ada data 
 include/loader/     load CSV ke bronze, Postgres (COPY) atau BigQuery (load job)
 dbt/logistics_dwh/  profiles.yml (target local & bq), macros portable, models silver/gold
 sql/init/           bikin db `dwh` + schema bronze/silver/gold di Postgres
+bi/                 Superset: Dockerfile (+ driver Postgres), config, bootstrap.py (bikin dashboard via API)
 streaming/          rencana phase 2 (Kafka)
 ```
 
@@ -42,8 +43,23 @@ Cek hasil:
 select * from gold.mart_direct_margin_daily order by order_date desc limit 20;
 ```
 
-Dashboard (opsional, nambah ±1 GB RAM): isi `SUPERSET_SECRET_KEY` di `.env`, lalu
-`docker compose --profile bi up -d superset` → http://localhost:8088 (admin/admin).
+### Dashboard Superset (opsional, nambah ±1 GB RAM)
+
+Ganti `SUPERSET_SECRET_KEY` di `.env` dengan string acak, lalu:
+```bash
+docker compose --profile bi up -d --build superset   # http://localhost:8088 (admin/admin)
+python bi/bootstrap.py                               # butuh `requests`; aman dijalankan ulang
+```
+
+`bi/bootstrap.py` bikin koneksi database, dataset `gold.mart_direct_margin_daily`, metric, 8 chart, dan dashboard
+lewat REST API Superset, jadi dashboard-nya bisa dibikin ulang dari repo, bukan hasil klik manual.
+Margin %, late rate, dan rata-rata transit didefinisikan sebagai metric `SUM(...)/SUM(...)`, bukan rata-rata dari
+kolom rasio per baris (yang hasilnya salah begitu di-group per segment atau rute).
+
+![Dashboard Direct Margin di Superset](docs/img/superset_direct_margin.png)
+
+Mart hanya menghitung shipment `DELIVERED`, jadi 1–2 hari terakhir di grafik harian selalu turun: sebagian shipment
+masih `IN_TRANSIT`. Angkanya naik sendiri setelah batch berikutnya masuk.
 
 Backfill bronze dari dalam container (Postgres-nya di jaringan compose):
 ```bash

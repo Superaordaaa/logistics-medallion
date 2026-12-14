@@ -74,7 +74,8 @@ services:
 
   # ---------- BI (Fase 1) ----------
   superset:
-    image: apache/superset:4.1.4
+    build: ./bi
+    image: logistics-medallion-superset:4.1.4
     profiles: ["bi"]
     environment:
       SUPERSET_SECRET_KEY: ${SUPERSET_SECRET_KEY:?isi SUPERSET_SECRET_KEY di .env}
