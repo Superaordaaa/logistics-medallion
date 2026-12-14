@@ -19,7 +19,10 @@ select
     s.weight_kg,
     s.pickup_at,
     s.delivered_at,
-    {{ dbt.datediff('s.pickup_at', 's.delivered_at', 'hour') }}          as transit_hours,
+    -- dalam menit lalu dibagi 60, supaya nggak terpotong ke jam bulat
+    round(
+        cast({{ dbt.datediff('s.pickup_at', 's.delivered_at', 'minute') }} as {{ dbt.type_numeric() }}) / 60, 2
+    )                                                                    as transit_hours,
     r.base_hours,
     s.revenue,
     s.fuel_cost,

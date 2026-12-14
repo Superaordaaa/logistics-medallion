@@ -15,6 +15,17 @@ models:
       - name: route_id
         tests:
           - relationships: {to: ref('stg_routes'), field: route_id}
+      - name: truck_id
+        tests:
+          - relationships: {to: ref('stg_trucks'), field: truck_id}
+
+  - name: stg_customer_daily
+    description: 1 baris per customer per batch (bahan SCD2).
+    columns:
+      - name: customer_id
+        tests: [not_null]
+      - name: batch_date
+        tests: [not_null]
 
   - name: stg_customers
     columns:
