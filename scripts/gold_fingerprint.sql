@@ -12,4 +12,5 @@ from gold.mart_direct_margin_daily m
 union all
 select 'dim_customer', count(*),
        md5(string_agg(c::text, ',' order by c::text))
-from gold.dim_customer c;
+from gold.dim_customer c
+order by tbl;  -- union all tanpa order by = urutan acak, bikin diff di CI flaky

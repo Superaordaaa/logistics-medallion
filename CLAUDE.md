@@ -61,8 +61,11 @@ dbt source freshness --profiles-dir . --target local
   kalau arsitektur berubah → update diagram di `docs/architecture/`
 - Commit kecil & deskriptif; satu fase = satu (atau beberapa) PR + git tag sesuai plan
 
-## Status saat ini
-- Fase 0 belum dijalankan di laptop: skeleton, CI, unit test, ADR 0001–0005, dokumen arsitektur sudah ada.
-- Model silver/gold sudah diverifikasi jalan di Postgres 16 (render manual). Workflow CI belum pernah jalan di GitHub.
-- Belum diuji sama sekali: build image Airflow, target BigQuery, sqlfluff (lint belum blocking).
+## Status saat ini (14 Des 2026)
+- Fase 0 jalan di laptop: image Airflow ke-build, stack sehat, DAG catchup 1–13 Des sukses. Belum: repo GitHub, CI di GitHub, badge.
+- Fase 1 sebagian: backfill Sep–Nov, `dbt build` 29/29 hijau, freshness lolos, idempotency & incremental = full rebuild
+  terbukti lokal, baseline di `docs/baseline.md`. Belum: `dim_date`, SCD2 `dim_customer`, Superset, cek diagram.
+- Belum diuji: target BigQuery, sqlfluff, `pytest` (pytest di laptop rusak: modul `pygments` hilang).
+- Fase 5–6 (Kafka, Spark, GCP): Audra mau ngerjain sendiri. Claude jelaskan konsep, kasih langkah kecil, review hasil;
+  jangan tulis & jalankan sendiri kecuali diminta.
 - Gaya bahasa dokumen: Bahasa Indonesia santai-profesional; identifier & kode dalam bahasa Inggris.

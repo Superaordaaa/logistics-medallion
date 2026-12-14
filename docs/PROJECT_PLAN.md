@@ -40,20 +40,20 @@ dan standar production-grade (CI, test, idempotency, observability, ADR).
 
 ## Fase 0: Setup + CI (minggu 1)
 - [ ] Repo GitHub publik, push skeleton, tag `v0.0-setup`
-- [ ] `docker compose up -d --build`, Airflow & Postgres sehat
-- [ ] Unpause DAG `logistics_medallion`, catchup 1 Des sukses
+- [x] `docker compose up -d --build`, Airflow & Postgres sehat (14 Des)
+- [x] Unpause DAG `logistics_medallion`, catchup 1 Des sukses (13 run, 1–13 Des)
 - [ ] Pastikan GitHub Actions `ci` hijau (unit test, dbt build, freshness, incremental, idempotency)
 - [ ] Badge CI di README
 
 **Selesai kalau:** DAG hijau ≥ 3 hari berturut-turut dan CI hijau.
 
 ## Fase 1: Medallion lokal (minggu 1–3)
-- [ ] Backfill ±3 bulan: `python scripts/run_local_batch.py --start 2026-09-01 --end 2026-11-30`
-- [ ] Query contoh data sebelum vs sesudah silver (bahan post)
+- [x] Backfill ±3 bulan: `python scripts/run_local_batch.py --start 2026-09-01 --end 2026-11-30`
+- [x] Query contoh data sebelum vs sesudah silver (bahan post) → `docs/baseline.md`
 - [ ] `dim_date` + snapshot SCD2 `dim_customer`
 - [ ] Superset di compose, dashboard dari `mart_direct_margin_daily`
 - [ ] Cek diagram v0.1 di `docs/architecture/` sesuai kenyataan, update status
-- [ ] Catat baseline: waktu `dbt build`, jumlah baris tiap layer
+- [x] Catat baseline: waktu `dbt build`, jumlah baris tiap layer → `docs/baseline.md`
 
 **Selesai kalau:** dashboard jalan + README lengkap → `v0.1-postgres-local`.
 
@@ -129,9 +129,9 @@ Eksekusi (Free Trial):
 Kodenya sudah ada, **belum terbukti jalan** (centang setelah CI hijau di GitHub / dicek manual):
 - [ ] GitHub Actions CI: unit test, dbt build + test, freshness, incremental run
 - [ ] Unit test generator & loader (`pytest`)
-- [ ] Idempotency check: re-run batch yang sama → fingerprint gold identik
-- [ ] Incremental = full rebuild (belum diverifikasi; bisa dijadikan step CI)
-- [ ] `dbt source freshness` di bronze
+- [ ] Idempotency check: re-run batch yang sama → fingerprint gold identik (✅ lokal 14 Des, belum di CI)
+- [ ] Incremental = full rebuild (✅ lokal 14 Des via `--full-refresh`; bisa dijadikan step CI)
+- [ ] `dbt source freshness` di bronze (✅ lokal 14 Des, belum di CI)
 - [x] ADR 0001–0005 ditulis
 - [ ] `sqlfluff` lint jalan (config sudah ada, belum blocking)
 
