@@ -112,6 +112,9 @@ dbt docs (lineage) di GitHub Pages, runbook backfill/rollback.
 ```mermaid
 erDiagram
     dim_customer ||--o{ fct_shipment : customer_id
+    dim_customer ||--|{ dim_customer_history : customer_id
+    dim_customer_history ||--o{ mart_direct_margin_daily : "point-in-time (order_date)"
+    dim_date     ||--o{ fct_shipment : order_date
     dim_truck    ||--o{ fct_shipment : truck_id
     dim_route    ||--o{ fct_shipment : route_id
     dim_truck    ||--o{ fct_truck_utilization : truck_id
@@ -128,6 +131,22 @@ erDiagram
         string customer_id PK
         string segment
         string tier
+    }
+    dim_customer_history {
+        string customer_version_id PK
+        string customer_id FK
+        string segment
+        string tier
+        string city
+        date valid_from
+        date valid_to
+        boolean is_current
+    }
+    dim_date {
+        date date_day PK
+        int iso_day_of_week
+        boolean is_weekend
+        date month_start
     }
     dim_truck {
         string truck_id PK
@@ -154,7 +173,9 @@ erDiagram
 | `fct_shipment` | 1 shipment (status terakhir) | Incremental, upsert by `shipment_id` |
 | `fct_truck_utilization` *(Fase 5)* | 1 truk per hari | Incremental by tanggal |
 | `mart_direct_margin_daily` | tanggal × segment × tier × rute | Full rebuild |
-| `dim_customer` | 1 customer (SCD2 di Fase 1) | Snapshot |
+| `dim_customer` | 1 customer (versi terbaru) | Full rebuild |
+| `dim_customer_history` | 1 versi customer (SCD2) | Full rebuild dari riwayat bronze (ADR-0006) |
+| `dim_date` | 1 hari (2026–2027) | Full rebuild |
 
 ---
 
@@ -174,7 +195,7 @@ erDiagram
 ## 7. Status
 | Versi | Status |
 |---|---|
-| v0.1 lokal | 🟡 skeleton + CI siap, belum jalan di laptop |
+| v0.1 lokal | 🟡 jalan di laptop & CI hijau (14 Des 2026): bronze → silver → gold, SCD2, `dim_date`. Dashboard Superset sudah ada di compose (profile `bi`), belum diverifikasi |
 | v0.2–v1.0 | ⚪ belum mulai |
 
 ## 8. Retrospective

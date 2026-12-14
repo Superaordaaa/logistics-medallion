@@ -1,6 +1,7 @@
 # Logistics medallion playground
 #   default           : Postgres (airflow metadata + dwh) + Airflow
 #   --profile streaming: + Kafka (phase 2)
+#   --profile bi       : + Superset (dashboard Fase 1) di http://localhost:8088
 
 x-airflow-common: &airflow-common
   build: ./airflow
@@ -15,6 +16,7 @@ x-airflow-common: &airflow-common
   volumes:
     - ./dags:/opt/airflow/dags
     - ./include:/opt/airflow/include
+    - ./scripts:/opt/airflow/scripts
     - ./dbt:/opt/airflow/dbt
     - ./data:/opt/airflow/data
     - ./logs:/opt/airflow/logs
@@ -70,6 +72,32 @@ services:
       airflow-init:
         condition: service_completed_successfully
 
+  # ---------- BI (Fase 1) ----------
+  superset:
+    image: apache/superset:4.1.4
+    profiles: ["bi"]
+    environment:
+      SUPERSET_SECRET_KEY: ${SUPERSET_SECRET_KEY:?isi SUPERSET_SECRET_KEY di .env}
+      SUPERSET_CONFIG_PATH: /app/pythonpath/superset_config.py
+    ports:
+      - "8088:8088"
+    volumes:
+      - ./bi/superset_config.py:/app/pythonpath/superset_config.py:ro
+      - superset-home:/app/superset_home
+    command:
+      - bash
+      - -c
+      - |
+        superset db upgrade &&
+        (superset fab create-admin --username admin --password admin \
+          --firstname Admin --lastname Local --email admin@example.com || true) &&
+        superset init &&
+        /usr/bin/run-server.sh
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
   # ---------- Phase 2 ----------
   kafka:
     image: apache/kafka:3.8.0
@@ -93,3 +121,4 @@ services:
 volumes:
   pg-data:
   kafka-data:
+  superset-home:

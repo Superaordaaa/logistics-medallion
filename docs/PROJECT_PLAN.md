@@ -50,9 +50,9 @@ dan standar production-grade (CI, test, idempotency, observability, ADR).
 ## Fase 1: Medallion lokal (minggu 1–3)
 - [x] Backfill ±3 bulan: `python scripts/run_local_batch.py --start 2026-09-01 --end 2026-11-30`
 - [x] Query contoh data sebelum vs sesudah silver (bahan post) → `docs/baseline.md`
-- [ ] `dim_date` + snapshot SCD2 `dim_customer`
-- [ ] Superset di compose, dashboard dari `mart_direct_margin_daily`
-- [ ] Cek diagram v0.1 di `docs/architecture/` sesuai kenyataan, update status
+- [x] `dim_date` + SCD2 customer (`dim_customer_history` dari riwayat bronze, bukan snapshot: ADR-0006)
+- [ ] Superset di compose, dashboard dari `mart_direct_margin_daily` (service `superset` profile `bi` sudah ditulis; belum jalan karena pull image dari Docker Hub timeout 14 Des)
+- [x] Cek diagram v0.1 di `docs/architecture/` sesuai kenyataan, update status
 - [x] Catat baseline: waktu `dbt build`, jumlah baris tiap layer → `docs/baseline.md`
 
 **Selesai kalau:** dashboard jalan + README lengkap → `v0.1-postgres-local`.
@@ -132,7 +132,7 @@ Sudah terbukti (CI GitHub hijau sejak 14 Des, kecuali yang ditandai):
 - [x] Idempotency check: re-run batch yang sama → fingerprint gold identik (lokal + CI)
 - [x] Incremental = full rebuild (baru lokal via `--full-refresh`; belum jadi step CI)
 - [x] `dbt source freshness` di bronze (lokal + CI)
-- [x] ADR 0001–0005 ditulis
+- [x] ADR 0001–0006 ditulis
 - [x] `sqlfluff` lint jalan di CI (belum blocking; run pertama: 49 pelanggaran di 8 model, 35 di antaranya LT01 spasi)
 
 Sisa:

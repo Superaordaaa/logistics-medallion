@@ -26,10 +26,11 @@ Repo ini dipamerin di GitHub + seri post LinkedIn, jadi kejelasan, dokumentasi, 
 ## Struktur
 ```
 dags/                     Airflow DAG (logistics_medallion)
-include/generator/        generator data, deterministik per tanggal, sengaja kotor
+include/generator/        generator data, deterministik per tanggal, sengaja kotor, + perubahan customer (CUSTOMER_CHANGES)
 include/loader/           load CSV → bronze (DWH_TARGET=local: Postgres COPY, bq: BigQuery load job)
 dbt/logistics_dwh/        dbt project, profiles.yml punya target local & bq
-scripts/                  run_local_batch.py (generate+load tanpa Airflow), gold_fingerprint.sql
+scripts/                  run_local_batch.py (generate+load tanpa Airflow, juga di-mount ke container), gold_fingerprint.sql
+bi/                       superset_config.py (profile compose `bi`)
 tests/                    pytest
 sql/init/                 init db dwh + schema bronze/silver/gold
 streaming/                rencana Fase 5 (Spark + Kafka)
@@ -63,8 +64,10 @@ dbt source freshness --profiles-dir . --target local
 
 ## Status saat ini (14 Des 2026)
 - Fase 0 jalan: stack sehat, DAG catchup 1–13 Des sukses, repo public `Superaordaaa/logistics-medallion`, CI GitHub hijau. Belum: tag `v0.0-setup`.
-- Fase 1 sebagian: backfill Sep–Nov, `dbt build` 29/29 hijau, freshness lolos, idempotency & incremental = full rebuild
-  terbukti lokal, baseline di `docs/baseline.md`. Belum: `dim_date`, SCD2 `dim_customer`, Superset, cek diagram.
+- Fase 1 hampir selesai (branch `phase-1-local-medallion`): backfill Sep–Nov, SCD2 `dim_customer_history` (ADR-0006),
+  `dim_date`, mart point-in-time, `dbt build` 46/46, idempotency & incremental = full rebuild lolos, baseline di
+  `docs/baseline.md`. Belum: dashboard Superset (service profile `bi` sudah ada, pull image Docker Hub timeout 14 Des).
+- Reset DWH dev (mis. setelah generator berubah): drop & create schema bronze/silver/gold, backfill ulang, clear DAG run.
 - Belum diuji: target BigQuery. sqlfluff jalan di CI tapi masih 49 pelanggaran (belum blocking).
 - Fase 5–6 (Kafka, Spark, GCP): Audra mau ngerjain sendiri. Claude jelaskan konsep, kasih langkah kecil, review hasil;
   jangan tulis & jalankan sendiri kecuali diminta.

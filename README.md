@@ -8,7 +8,8 @@ Pipeline batch logistik (fake data truk/shipment) dengan arsitektur medallion.
 ```
 generator (Python)  ->  landing CSV  ->  bronze (raw, TEXT, append-only)
                                          -> dbt -> silver (dedupe, cast, cleaning)
-                                                -> gold   (dim_*, fct_shipment, mart_direct_margin_daily)
+                                                -> gold   (dim_* + SCD2 customer, dim_date, fct_shipment,
+                                                           mart_direct_margin_daily)
                                                 -> Looker Studio / Superset
 Airflow mengorkestrasi semuanya, schedule harian 06:00 WIB.
 ```
@@ -39,6 +40,15 @@ docker compose up -d --build
 Cek hasil:
 ```sql
 select * from gold.mart_direct_margin_daily order by order_date desc limit 20;
+```
+
+Dashboard (opsional, nambah ±1 GB RAM): isi `SUPERSET_SECRET_KEY` di `.env`, lalu
+`docker compose --profile bi up -d superset` → http://localhost:8088 (admin/admin).
+
+Backfill bronze dari dalam container (Postgres-nya di jaringan compose):
+```bash
+docker compose exec airflow-scheduler python /opt/airflow/scripts/run_local_batch.py \
+  --start 2026-09-01 --end 2026-11-30 --landing /opt/airflow/data/landing
 ```
 
 Jalanin dbt manual dari dalam container:
@@ -78,11 +88,13 @@ bikin macro dengan `adapter.dispatch` (`postgres__xxx` / `bigquery__xxx`).
 | `delivered`, ` DELIVERED ` | `upper(trim())` + test `accepted_values` |
 | Kota `jakarta` / ` JAKARTA ` | `initcap(lower(trim()))` |
 | `toll_cost` kosong | `fct_shipment`: fallback ke tarif tol standar rute |
+| Customer ganti tier/kota/segment di tanggal tertentu | `dim_customer_history` (SCD2 dari riwayat bronze, ADR-0006); mart pakai tier saat order |
 
 ## Kualitas & testing
 - `pytest` untuk generator & loader
 - CI (GitHub Actions): unit test → dbt build + test → source freshness → incremental run → **idempotency check** (re-run batch yang sama, fingerprint gold harus identik) → sqlfluff
-- Backfill tanpa Airflow: `python scripts/run_local_batch.py --start 2026-09-01 --end 2026-11-30`
+- Backfill tanpa Airflow dari host: `DWH_PG_HOST=localhost DWH_PG_PORT=5433 python scripts/run_local_batch.py --start 2026-09-01 --end 2026-11-30`
+- Angka baseline Fase 1 (waktu build, jumlah baris, contoh data kotor, SCD2): [docs/baseline.md](docs/baseline.md)
 - Arsitektur: [docs/architecture/](docs/architecture/) · Keputusan: [docs/adr/](docs/adr/)
 
 ## Roadmap
