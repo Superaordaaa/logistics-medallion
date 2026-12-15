@@ -76,7 +76,7 @@ docker compose exec airflow-scheduler bash -c \
 ## Phase 1b: pindah ke BigQuery sandbox
 
 1. Bikin project GCP, buka BigQuery, dan pastikan banner "Sandbox" muncul.
-2. IAM, lalu Service Account, dengan role **BigQuery Data Editor** + **BigQuery Job User**. Download key JSON ke `keys/gcp-sa.json` (folder ini **jangan di-commit**).
+2. IAM, lalu Service Account, dengan role **BigQuery Data Editor**, **Job User**, **Resource Viewer**, dan **Metadata Viewer** (dua terakhir untuk counter biaya, lihat [docs/finops.md](docs/finops.md)). Download key JSON ke `keys/gcp-sa.json` (folder ini **jangan di-commit**).
 3. Di `.env`: `DWH_TARGET=bq`, isi `GCP_PROJECT_ID`, `BQ_LOCATION`.
 4. `docker compose up -d` (biar env baru kebaca), terus clear/run ulang DAG.
 
@@ -107,7 +107,7 @@ bikin macro dengan `adapter.dispatch` (`postgres__xxx` / `bigquery__xxx`).
 | Customer ganti tier/kota/segment di tanggal tertentu | `dim_customer_history` (SCD2 dari riwayat bronze, ADR-0006); mart pakai tier saat order |
 
 ## Kualitas & testing
-- `pytest` untuk generator & loader
+- `pytest` untuk generator, loader & hitungan biaya BigQuery
 - CI (GitHub Actions): unit test → dbt build + test → source freshness → incremental run → **idempotency check** (re-run batch yang sama, fingerprint gold harus identik) → sqlfluff
 - Backfill tanpa Airflow dari host: `DWH_PG_HOST=localhost DWH_PG_PORT=5433 python scripts/run_local_batch.py --start 2026-09-01 --end 2026-11-30`
 - Angka baseline Fase 1 (waktu build, jumlah baris, contoh data kotor, SCD2): [docs/baseline.md](docs/baseline.md)

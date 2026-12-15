@@ -4,7 +4,8 @@
 
 ## Konteks
 BigQuery menagih berdasarkan bytes yang diproses (minimum 10 MB per query & per tabel),
-sandbox punya jatah 1 TiB query + 10 GiB storage per bulan, dan budget project ini Rp0.
+sandbox punya jatah 1 TiB query per bulan + 10 GiB storage **seumur hidup** (nggak balik walau data dihapus),
+dan budget project ini Rp0.
 
 ## Keputusan
 - Guard dry-run sebelum query ad-hoc; `maximum_bytes_billed` di profile dbt.
@@ -16,4 +17,9 @@ sandbox punya jatah 1 TiB query + 10 GiB storage per bulan, dan budget project i
 ## Konsekuensi
 - ✅ Tiap query sejak hari pertama tercatat → angka before/after optimasi bisa dipercaya.
 - ✅ Risiko kehabisan jatah terdeteksi lebih awal.
+- ⚠️ Sandbox nggak mendukung DML, jadi `ops.bq_usage_daily` dibangun ulang dengan `CREATE OR REPLACE TABLE`
+  dari riwayat 180 hari. Riwayat yang lebih tua hilang.
+- ⚠️ `TABLE_STORAGE` menunjukkan storage yang terpakai sekarang, bukan akumulasi jatah seumur hidup.
+  Anggap angkanya batas bawah.
+- ⚠️ Query counter ikut ditagih (minimum 10 MB per query), tapi kecil dibanding 1 TiB.
 - ⚠️ Proyeksi linear kurang akurat untuk pemakaian yang berat di awal bulan (misal backfill).
