@@ -5,6 +5,7 @@ import pendulum
 from airflow import DAG
 from airflow.operators.python import PythonOperator
 
+from finops.mirror import mirror_usage
 from finops.usage import refresh_usage, report_usage
 
 with DAG(
@@ -19,4 +20,5 @@ with DAG(
     refresh = PythonOperator(task_id="refresh_usage", python_callable=refresh_usage)
     # retries=0: kalau gagal setelah terkirim, jangan kirim pesan Telegram dobel
     report = PythonOperator(task_id="report_usage", python_callable=report_usage, retries=0)
-    refresh >> report
+    mirror = PythonOperator(task_id="mirror_usage", python_callable=mirror_usage)
+    refresh >> [report, mirror]

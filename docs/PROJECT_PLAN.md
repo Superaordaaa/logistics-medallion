@@ -65,7 +65,7 @@ Kode ada di `include/finops/`, cara setup di `docs/finops.md`.
 - [x] Storage dari metadata tabel (`num_bytes`) vs jatah 10 GiB
 - [x] Proyeksi akhir bulan + simulasi USD ($6.25/TiB di atas 1 TiB)
 - [x] DAG `bq_cost_monitor` → Telegram (✅ aman / ⚠️ proyeksi > 70%)
-- [ ] Panel dashboard: kumulatif harian vs batas 1 TiB (setelah ada data; Superset butuh driver BigQuery)
+- [x] Panel dashboard: kumulatif harian vs batas 1 TiB (`bi/bootstrap.py finops-bigquery`, data disalin ke Postgres)
 
 **Selesai kalau:** alert kekirim, proyeksi masuk akal → `v0.2-finops`. (ADR-0003)
 

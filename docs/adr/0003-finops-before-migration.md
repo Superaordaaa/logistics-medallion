@@ -13,12 +13,13 @@ dan budget project ini Rp0.
   + storage dari metadata tabel (`num_bytes`, API gratis), proyeksi linear ke akhir bulan.
 - Alert Telegram kalau proyeksi > 70% jatah gratis.
 - Semua ini siap **sebelum** query pertama ke BigQuery.
+- Dashboard membaca salinan di Postgres, bukan langsung BigQuery, supaya membukanya nggak memakan kuota.
 
 ## Konsekuensi
 - ✅ Tiap query sejak hari pertama tercatat → angka before/after optimasi bisa dipercaya.
 - ✅ Risiko kehabisan jatah terdeteksi lebih awal.
 - ⚠️ Sandbox nggak mendukung DML, jadi `ops.bq_usage_daily` dibangun ulang dengan `CREATE OR REPLACE TABLE`
-  dari riwayat 180 hari. Riwayat yang lebih tua hilang.
+  dari riwayat 180 hari. Riwayat yang lebih tua hanya ada di salinan Postgres.
 - ⚠️ `INFORMATION_SCHEMA.TABLE_STORAGE` nggak dipakai karena harus diaktifkan dulu oleh admin project.
 - ⚠️ Angka storage menunjukkan storage yang terpakai sekarang, bukan akumulasi jatah seumur hidup.
   Anggap angkanya batas bawah.

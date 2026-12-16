@@ -11,6 +11,9 @@ Status: guard, counter, dan laporan sudah dites ke BigQuery sandbox asli (16 Des
 
 4. **Bot** (`finops.telegram`, profile compose `bot`): balas `/biaya` dengan laporan yang sama. Hanya melayani `TELEGRAM_USER_ID`
    di chat pribadi; pesan dari user lain diabaikan. Pakai long polling, jadi nggak ada port yang dibuka.
+5. **Dashboard** (`mirror_usage`): angka harian disalin ke Postgres (`ops.bq_usage_daily`), lalu dibaca Superset.
+   Buka dashboard jadi nggak memakan kuota, Superset nggak perlu key GCP, dan riwayat tetap ada walau tabel sandbox expire 60 hari.
+   Buat dashboard-nya dengan `python bi/bootstrap.py finops-bigquery` setelah DAG `bq_cost_monitor` sukses sekali.
 
 Hari dan bulan dihitung dalam Pacific Time, dengan asumsi bulan tagihan Google Cloud mengikutinya.
 

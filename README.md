@@ -56,6 +56,8 @@ lewat REST API Superset, jadi dashboard-nya bisa dibikin ulang dari repo, bukan 
 Margin %, late rate, dan rata-rata transit didefinisikan sebagai metric `SUM(...)/SUM(...)`, bukan rata-rata dari
 kolom rasio per baris (yang hasilnya salah begitu di-group per segment atau rute).
 
+Dashboard biaya BigQuery dibuat terpisah dengan `python bi/bootstrap.py finops-bigquery` (lihat [docs/finops.md](docs/finops.md)).
+
 ![Dashboard Direct Margin di Superset](docs/img/superset_direct_margin.png)
 
 Mart hanya menghitung shipment `DELIVERED`, jadi 1–2 hari terakhir di grafik harian selalu turun: sebagian shipment

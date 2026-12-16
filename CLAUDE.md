@@ -28,7 +28,7 @@ Repo ini dipamerin di GitHub + seri post LinkedIn, jadi kejelasan, dokumentasi, 
 dags/                     Airflow DAG (logistics_medallion)
 include/generator/        generator data, deterministik per tanggal, sengaja kotor, + perubahan customer (CUSTOMER_CHANGES)
 include/loader/           load CSV → bronze (DWH_TARGET=local: Postgres COPY, bq: BigQuery load job)
-include/finops/           bq_guard (dry-run), usage (counter + laporan Telegram), cost (hitungan murni, dites di CI)
+include/finops/           bq_guard (dry-run), usage (counter + laporan Telegram), cost (hitungan murni, dites di CI), telegram (bot), mirror (ke Postgres)
 dbt/logistics_dwh/        dbt project, profiles.yml punya target local & bq
 scripts/                  run_local_batch.py (generate+load tanpa Airflow, juga di-mount ke container), gold_fingerprint.sql
 bi/                       Superset (profile compose `bi`): Dockerfile + psycopg2, config, bootstrap.py (dashboard via REST API)
@@ -70,7 +70,8 @@ dbt source freshness --profiles-dir . --target local
   `docs/baseline.md`, dashboard Superset `direct-margin` via `python bi/bootstrap.py` (angka dicek = SQL langsung).
   Belum: tag `v0.1-postgres-local` di `main` (tunggu "oke" Audra).
 - Fase 2 berjalan (branch `phase-2-finops`): guard, counter, proyeksi, DAG `bq_cost_monitor` sudah jalan
-  ke sandbox asli (16 Des). Sisa: panel dashboard biaya.
+  ke sandbox asli (16 Des). Dashboard `finops-bigquery` jalan.
+  Semua item selesai; tinggal push + PR + tag `v0.2-finops` setelah Audra bilang "oke".
 - Reset DWH dev (mis. setelah generator berubah): drop & create schema bronze/silver/gold, backfill ulang, clear DAG run.
 - Belum diuji: target BigQuery. sqlfluff jalan di CI tapi masih 49 pelanggaran (belum blocking).
 - Fase 5–6 (Kafka, Spark, GCP): Audra mau ngerjain sendiri. Claude jelaskan konsep, kasih langkah kecil, review hasil;
