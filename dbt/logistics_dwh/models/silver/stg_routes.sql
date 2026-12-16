@@ -1,7 +1,7 @@
 with ranked as (
     select
         *,
-        row_number() over (partition by route_id order by _loaded_at desc) as rn
+        row_number() over (partition by route_id order by _batch_date desc, _loaded_at desc) as rn
     from {{ source('bronze', 'raw_routes') }}
 )
 
