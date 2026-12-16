@@ -1,11 +1,11 @@
 {#
   Incremental: ambil baris silver yang ke-load di batch terbaru, upsert by shipment_id.
   - Postgres  : delete+insert
-  - BigQuery  : merge (DML). Kalau sandbox kamu nolak DML, jalankan:
-      dbt build --vars '{fct_materialization: table}'
+  - BigQuery  : sandbox menolak DML (merge), jadi default-nya dibangun ulang penuh (CTAS).
+      Di project dengan billing: dbt build --vars '{fct_materialization: incremental}'
 #}
 {{ config(
-    materialized=var('fct_materialization', 'incremental'),
+    materialized=var('fct_materialization', 'table' if target.type == 'bigquery' else 'incremental'),
     unique_key='shipment_id'
 ) }}
 

@@ -1,7 +1,9 @@
 """Daily batch: generate -> bronze -> dbt build (silver + gold).
 
-Target ditentukan env DWH_TARGET (local / bq) di .env, jadi DAG-nya sama persis
-untuk Postgres lokal maupun BigQuery sandbox.
+Target ditentukan env DWH_TARGETS di .env (kosong = DWH_TARGET):
+  local      Postgres saja
+  local,bq   jalan paralel selama migrasi, lalu gold keduanya dicocokkan (task reconcile)
+  bq         BigQuery saja
 """
 from __future__ import annotations
 
@@ -11,15 +13,42 @@ import pendulum
 from airflow import DAG
 from airflow.operators.bash import BashOperator
 from airflow.operators.python import PythonOperator
+from airflow.utils.task_group import TaskGroup
 
 from generator.generate_data import generate_batch
 from loader.load_bronze import load_file
+from migration.reconcile import reconcile
 
 ENTITIES = ["customers", "trucks", "routes", "shipments"]
+TARGETS = [t.strip() for t in (os.getenv("DWH_TARGETS") or os.getenv("DWH_TARGET", "local")).split(",")]
 DBT_DIR = "/opt/airflow/dbt/logistics_dwh"
 DBT_BIN = "/opt/dbt_venv/bin/dbt"
 # ds = tanggal UTC; jadwal 06:00 WIB = 23:00 UTC hari sebelumnya, jadi pakai tanggal WIB awal interval
 BATCH_DATE = "{{ data_interval_start.in_timezone('Asia/Jakarta').strftime('%Y-%m-%d') }}"
+
+
+def build_target(target: str, upstream: PythonOperator) -> BashOperator:
+    """Load bronze lalu dbt build untuk satu target. Return task terakhirnya."""
+    loads = [
+        PythonOperator(
+            task_id=f"bronze_{e}",
+            python_callable=load_file,
+            op_kwargs={"entity": e, "batch_date": BATCH_DATE, "target": target},
+        )
+        for e in ENTITIES
+    ]
+    # target-path dipisah: dua dbt build yang jalan bareng nggak boleh berbagi folder target/
+    dbt_build = BashOperator(
+        task_id="dbt_build",
+        bash_command=(
+            f"cd {DBT_DIR} && {DBT_BIN} build --profiles-dir {DBT_DIR} "
+            f"--target {target} --target-path target/{target}"
+        ),
+        append_env=True,
+    )
+    upstream >> loads >> dbt_build
+    return dbt_build
+
 
 with DAG(
     dag_id="logistics_medallion",
@@ -37,22 +66,13 @@ with DAG(
         op_kwargs={"batch_date": BATCH_DATE},
     )
 
-    loads = [
-        PythonOperator(
-            task_id=f"bronze_{e}",
-            python_callable=load_file,
-            op_kwargs={"entity": e, "batch_date": BATCH_DATE},
-        )
-        for e in ENTITIES
-    ]
+    builds = []
+    for name in TARGETS:
+        if name == "local":  # tanpa group, supaya task_id & riwayat run lama tetap nyambung
+            builds.append(build_target(name, generate))
+        else:
+            with TaskGroup(name):
+                builds.append(build_target(name, generate))
 
-    dbt_build = BashOperator(
-        task_id="dbt_build",
-        bash_command=(
-            f"cd {DBT_DIR} && {DBT_BIN} build "
-            f"--profiles-dir {DBT_DIR} --target {os.getenv('DWH_TARGET', 'local')}"
-        ),
-        append_env=True,
-    )
-
-    generate >> loads >> dbt_build
+    if {"local", "bq"} <= set(TARGETS):
+        builds >> PythonOperator(task_id="reconcile", python_callable=reconcile)

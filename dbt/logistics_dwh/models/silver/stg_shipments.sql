@@ -1,10 +1,12 @@
 -- Ambil versi terakhir tiap shipment (status terbaru), cast tipe, rapikan status.
+-- _batch_date ikut di urutan: _loaded_at cuma presisi detik, jadi backfill cepat bisa seri
+-- dan pemenangnya beda antara Postgres & BigQuery.
 with ranked as (
     select
         *,
         row_number() over (
             partition by shipment_id
-            order by status_updated_at desc, _loaded_at desc
+            order by status_updated_at desc, _batch_date desc, _loaded_at desc
         ) as rn
     from {{ source('bronze', 'raw_shipments') }}
     where shipment_id is not null
