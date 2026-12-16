@@ -70,10 +70,11 @@ Kode ada di `include/finops/`, cara setup di `docs/finops.md`.
 **Selesai kalau:** alert kekirim, proyeksi masuk akal → `v0.2-finops`. (ADR-0003)
 
 ## Fase 3: Migrasi ke BigQuery (minggu 5–6)
-- [ ] `DWH_TARGET=bq`, jalankan DAG. Cek MERGE `fct_shipment` (fallback `fct_materialization: table`)
-- [ ] Script rekonsiliasi Postgres vs BigQuery: row count + revenue/margin per hari harus identik
-- [ ] Rekonsiliasi jadi task di DAG
-- [ ] `docs/migration.md` + Pull Request "Migrate DWH target from Postgres to BigQuery"
+- [x] Pipeline jalan di target `bq`. Sandbox menolak MERGE, jadi `fct_shipment` otomatis `table` di BigQuery
+- [x] Script rekonsiliasi Postgres vs BigQuery (`include/migration/reconcile.py`): semua baris & kolom gold harus identik
+- [x] Rekonsiliasi jadi task di DAG (`DWH_TARGETS=local,bq`), tiap task lolos `airflow tasks test`
+- [ ] Nyalakan mode paralel di jadwal harian, run pertama hijau
+- [x] `docs/migration.md` + Pull Request
 
 **Selesai kalau:** rekonsiliasi 100% cocok → `v0.3-bq-migration`. (ADR-0002)
 

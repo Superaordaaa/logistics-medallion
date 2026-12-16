@@ -16,7 +16,8 @@ dengan budget **Rp0**.
 |---|---|---|
 | 1 | Medallion lokal di Postgres + dashboard | ✅ Selesai |
 | 2 | FinOps: guard, counter, dan laporan biaya BigQuery | ✅ Selesai |
-| 3–4 | Migrasi ke BigQuery + optimasi partition/cluster | ⏳ Berikutnya |
+| 3 | Migrasi ke BigQuery, hasil dicocokkan dengan Postgres | ✅ Selesai |
+| 4 | Optimasi BigQuery: partition/cluster | ⏳ Berikutnya |
 | 5–7 | Spark & Kafka, GCP serverless, production-grade | 📋 Rencana |
 
 Detail tiap fase: [docs/PROJECT_PLAN.md](docs/PROJECT_PLAN.md)
@@ -26,7 +27,7 @@ Detail tiap fase: [docs/PROJECT_PLAN.md](docs/PROJECT_PLAN.md)
 ![Arsitektur pipeline saat ini](docs/img/arsitektur.png)
 
 Airflow menjalankan semuanya tiap hari: pipeline jam 06:00 WIB, laporan biaya jam 07:00 WIB.
-Pipeline sekarang jalan di Postgres; BigQuery baru dipakai untuk pemantauan biaya, dan pipeline-nya pindah di Fase 3.
+Pipeline yang sama bisa jalan di Postgres dan BigQuery. Jadwal harian default-nya Postgres; mode paralel dinyalakan lewat `DWH_TARGETS`.
 Diagram lengkap per fase ada di [docs/architecture/](docs/architecture/), alasan di balik tiap keputusan ada di [docs/adr/](docs/adr/).
 
 ## Hasil
@@ -68,6 +69,21 @@ Query ditolak: perkiraan 2.41 TiB, batas 953.67 MiB
 
 Dashboard-nya membaca salinan di Postgres, jadi membukanya nggak memakan kuota. Angka di gambar masih dari counter dan tes.
 Cara kerja dan setup: [docs/finops.md](docs/finops.md) · [ADR-0003](docs/adr/0003-finops-before-migration.md)
+
+### Migrasi: Postgres dan BigQuery dicocokkan baris per baris
+
+```
+cocok gold.dim_customer: Postgres 40 baris, BigQuery 40 baris, 0 perbedaan
+cocok gold.dim_customer_history: Postgres 45 baris, BigQuery 45 baris, 0 perbedaan
+cocok gold.dim_date: Postgres 730 baris, BigQuery 730 baris, 0 perbedaan
+cocok gold.dim_route: Postgres 8 baris, BigQuery 8 baris, 0 perbedaan
+cocok gold.dim_truck: Postgres 30 baris, BigQuery 30 baris, 0 perbedaan
+cocok gold.fct_shipment: Postgres 21590 baris, BigQuery 21590 baris, 0 perbedaan
+cocok gold.mart_direct_margin_daily: Postgres 9530 baris, BigQuery 9530 baris, 0 perbedaan
+```
+
+Dicek 16 Des 2026 untuk 106 batch, semua kolom kecuali waktu load. Yang berubah, yang ketemu di jalan, dan biayanya:
+[docs/migration.md](docs/migration.md)
 
 ### CI: tiap push dites dari nol
 
@@ -126,19 +142,16 @@ docker compose exec airflow-scheduler bash -c \
 </details>
 
 <details>
-<summary><b>Target BigQuery sandbox (Fase 3, belum diuji untuk pipeline)</b></summary>
+<summary><b>Jalan paralel ke BigQuery sandbox</b></summary>
 
 1. Siapkan project sandbox, service account, dan key lewat [docs/finops.md](docs/finops.md).
-2. Di `.env`: `DWH_TARGET=bq`, isi `GCP_PROJECT_ID`, `BQ_LOCATION`.
-3. `docker compose up -d` (biar env baru kebaca), terus clear/run ulang DAG.
+2. Ikuti empat langkah di [docs/migration.md](docs/migration.md): backfill, `dbt build`, rekonsiliasi, lalu `DWH_TARGETS=local,bq`.
 
-Dataset `bronze` dibikin loader, `silver` & `gold` dibikin dbt. Catatan sandbox:
-- Table/partition otomatis **expire 60 hari**. Semua bisa di-rebuild dari generator + dbt.
-- Sandbox **menolak DML**, sedangkan `fct_shipment` incremental jadi MERGE di BigQuery. Pakai
-  `dbt build --target bq --vars '{fct_materialization: table}'`
+Catatan sandbox:
+- Tabel **expire 60 hari**, tapi semuanya bisa dibangun ulang dari generator + dbt.
+- **Menolak DML**, jadi `fct_shipment` otomatis dibangun ulang penuh di BigQuery.
 - Jatah storage 10 GiB berlaku seumur hidup, nggak balik walau data dihapus.
-- `maximum_bytes_billed` di profiles = 1 GB per query, buat jaga jatah 1 TiB/bulan.
-- Load job via `load_table_from_file` nggak butuh GCS dan nggak makan kuota query.
+- `maximum_bytes_billed` 1 GB per query, buat jaga jatah 1 TiB/bulan.
 </details>
 
 ## Kenapa SQL-nya bisa jalan di dua engine
@@ -155,10 +168,11 @@ dags/               logistics_medallion, bq_cost_monitor
 include/generator/  data generator, deterministik per tanggal, sengaja ada data kotor
 include/loader/     load CSV ke bronze, Postgres (COPY) atau BigQuery (load job)
 include/finops/     guard dry-run, counter, bot Telegram, salinan ke Postgres
+include/migration/  backfill bronze ke BigQuery, rekonsiliasi dengan Postgres
 dbt/logistics_dwh/  profiles.yml (target local & bq), macros portable, models silver/gold
 sql/init/           bikin db `dwh` + schema bronze/silver/gold di Postgres
 bi/                 Superset: Dockerfile, config, bootstrap.py (bikin dashboard via API)
-tests/              pytest untuk generator, loader, dan FinOps
-docs/               rencana, arsitektur, ADR, baseline, panduan FinOps
+tests/              pytest untuk generator, loader, FinOps, dan migrasi
+docs/               rencana, arsitektur, ADR, baseline, panduan FinOps, catatan migrasi
 streaming/          rencana Fase 5 (Spark + Kafka)
 ```

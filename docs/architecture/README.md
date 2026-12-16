@@ -55,8 +55,7 @@ flowchart LR
     CI{{GitHub Actions}} -. test .-> B & S & Gd
 ```
 
-### v0.2: FinOps, kondisi sekarang (Fase 2)
-Sumber gambar `docs/img/arsitektur.png` di README.
+### v0.2: FinOps (Fase 2)
 ```mermaid
 flowchart LR
     G[Generator Python] -->|CSV| L[(landing)]
@@ -69,7 +68,28 @@ flowchart LR
     U --> T[Telegram]
 ```
 
-### v0.2–0.4: BigQuery sandbox + FinOps (rencana akhir Fase 4)
+### v0.3: Postgres & BigQuery paralel, kondisi sekarang (Fase 3)
+Sumber gambar `docs/img/arsitektur.png` di README. Cabang BigQuery jalan kalau `DWH_TARGETS=local,bq`.
+```mermaid
+flowchart LR
+    G[Generator Python] -->|CSV| L[(landing)]
+    subgraph PG[Postgres]
+        B[(bronze)] -->|dbt| S[(silver)] -->|dbt| Gd[(gold)]
+    end
+    subgraph BQ[BigQuery sandbox]
+        B2[(bronze)] -->|dbt| S2[(silver)] -->|dbt| Gd2[(gold)]
+        J[(riwayat query)] --> U[(ops<br/>pemakaian harian)]
+    end
+    L -->|COPY| B
+    L -->|load job| B2
+    Gd --> R{{rekonsiliasi<br/>baris per baris}}
+    Gd2 --> R
+    Gd --> SS[Superset]
+    U --> SS
+    U --> T[Telegram]
+```
+
+### v0.4: BigQuery sandbox (rencana akhir Fase 4)
 ```mermaid
 flowchart LR
     G[Generator] --> L[(landing/)]
@@ -201,17 +221,19 @@ erDiagram
 | Testing | pytest, dbt tests, CI | ✅ |
 | Idempotency | Fingerprint gold sebelum/sesudah re-run di CI | ✅ |
 | Freshness | `dbt source freshness` | ✅ (alert di Fase 7) |
-| Rekonsiliasi lintas engine | Row count + total per hari Postgres vs BigQuery | Fase 3 |
+| Rekonsiliasi lintas engine | Semua baris & kolom gold, Postgres vs BigQuery ([migration.md](../migration.md)) | ✅ |
 | Contracts | dbt model contracts di gold | Fase 7 |
 | Lineage | dbt docs di GitHub Pages | Fase 7 |
-| Biaya | Guard dry-run, `maximum_bytes_billed`, usage counter, budget alert | Fase 2 / 6 |
+| Biaya | Guard dry-run, `maximum_bytes_billed`, usage counter, budget alert | ✅ (budget alert di Fase 6) |
 | Keamanan | Service account least-privilege; tanpa file key di cloud | Fase 3 / 6 |
 
 ## 7. Status
 | Versi | Status |
 |---|---|
-| v0.1 lokal | 🟡 jalan di laptop & CI hijau (14 Des 2026): bronze → silver → gold, SCD2, `dim_date`, dashboard Superset (`bi/bootstrap.py`, angka dicek sama dengan SQL langsung). Tinggal merge PR + tag |
-| v0.2–v1.0 | ⚪ belum mulai |
+| v0.1 lokal | ✅ 14 Des 2026 |
+| v0.2 FinOps | ✅ 16 Des 2026 |
+| v0.3 BigQuery | 🟡 dua target jalan & gold identik (16 Des 2026). Mode paralel di jadwal harian belum dinyalakan |
+| v0.4–v1.0 | ⚪ belum mulai |
 
 ## 8. Retrospective
 *(diisi di akhir Fase 7: keputusan mana yang tepat, apa yang bakal diubah, apa yang dipelajari)*
