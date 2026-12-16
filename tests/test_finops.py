@@ -4,7 +4,7 @@ import types
 
 import pytest
 
-from finops import bq_guard, usage
+from finops import bq_guard, telegram, usage
 from finops.cost import GIB, MIB, TIB, Report, billed_bytes, project_month_end, simulated_usd
 
 
@@ -96,11 +96,53 @@ def test_build_report(monkeypatch):
     assert "region-us" in client.executed[1][0]
 
 
-def test_discord_error_hides_webhook(monkeypatch):
+@pytest.fixture
+def bot(monkeypatch):
+    """Bot dengan pemilik 111; mengembalikan daftar (chat_id, text) yang terkirim."""
+    sent = []
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "secret-token")
+    monkeypatch.setenv("TELEGRAM_USER_ID", "111")
+    monkeypatch.setattr(telegram, "call", lambda method, **p: sent.append((p["chat_id"], p["text"])))
+    monkeypatch.setattr(telegram, "cost_text", lambda: "LAPORAN")
+    return sent
+
+
+def msg(user_id, chat_type="private", text="/biaya"):
+    return {"from": {"id": user_id}, "chat": {"id": user_id, "type": chat_type}, "text": text}
+
+
+def test_bot_answers_owner(bot):
+    telegram.handle(msg(111))
+    assert bot == [(111, "LAPORAN")]
+
+
+@pytest.mark.parametrize("message", [
+    msg(222),
+    msg(111, chat_type="group"),
+    {"chat": {"id": 111, "type": "private"}, "text": "/biaya"},
+])
+def test_bot_ignores_everyone_else(bot, message):
+    telegram.handle(message)
+    assert bot == []
+
+
+def test_bot_survives_report_error(bot, monkeypatch):
+    def boom():
+        raise ValueError("detail internal")
+
+    monkeypatch.setattr(telegram, "cost_text", boom)
+    telegram.handle(msg(111))
+    assert len(bot) == 1 and "detail internal" not in bot[0][1]
+
+
+def test_network_error_hides_token(monkeypatch):
     import requests
 
-    monkeypatch.setenv("DISCORD_WEBHOOK_URL", "https://example.invalid/secret-token")
-    monkeypatch.setattr(requests, "post", lambda *a, **k: types.SimpleNamespace(ok=False, status_code=404))
-    with pytest.raises(RuntimeError) as e:
-        usage.send_discord("x")
+    def fail(url, **kw):
+        raise requests.ConnectionError(f"gagal ke {url}")
+
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "secret-token")
+    monkeypatch.setattr(requests, "post", fail)
+    with pytest.raises(telegram.TelegramError) as e:
+        telegram.call("getMe")
     assert "secret-token" not in str(e.value)

@@ -27,7 +27,7 @@ dan standar production-grade (CI, test, idempotency, observability, ADR).
 |---|---|---|---|---|
 | 0. Setup + CI | 1 | Stack jalan, CI hijau | `v0.0-setup` | Rp0 |
 | 1. Medallion lokal | 1–3 | Bronze/silver/gold + dashboard di Postgres | `v0.1-postgres-local` | Rp0 |
-| 2. FinOps foundation | 4 | Guard dry-run, counter usage, alert Discord | `v0.2-finops` | Rp0 |
+| 2. FinOps foundation | 4 | Guard dry-run, counter usage, alert Telegram | `v0.2-finops` | Rp0 |
 | 3. Migrasi ke BigQuery | 5–6 | Target `bq` jalan + rekonsiliasi lolos | `v0.3-bq-migration` | Rp0 (sandbox) |
 | 4. Optimasi BigQuery | 7 | Partition/cluster + angka before/after | `v0.4-bq-optimized` | Rp0 (sandbox) |
 | 5. Spark + Kafka | 8–12 | Spark batch telemetri besar + Structured Streaming | `v0.5-spark-streaming` | Rp0 |
@@ -64,7 +64,7 @@ Kode ada di `include/finops/`, sudah dites dengan client palsu. **Belum pernah j
 - [ ] Dataset `ops` + `ops.bq_usage_daily` dari `INFORMATION_SCHEMA.JOBS_BY_PROJECT` (`total_bytes_billed`) · kode siap
 - [ ] Storage dari `INFORMATION_SCHEMA.TABLE_STORAGE` vs jatah 10 GiB · kode siap
 - [ ] Proyeksi akhir bulan + simulasi USD ($6.25/TiB di atas 1 TiB) · kode siap
-- [ ] DAG `bq_cost_monitor` → Discord (✅ aman / ⚠️ proyeksi > 70%) · kode siap
+- [ ] DAG `bq_cost_monitor` → Telegram (✅ aman / ⚠️ proyeksi > 70%) · kode siap
 - [ ] Panel dashboard: kumulatif harian vs batas 1 TiB (setelah ada data; Superset butuh driver BigQuery)
 
 **Selesai kalau:** alert kekirim, proyeksi masuk akal → `v0.2-finops`. (ADR-0003)
@@ -141,7 +141,7 @@ Sisa:
 - [ ] Rapikan lint → jadikan step CI blocking
 - [ ] dbt **model contracts** di gold (kolom + tipe dikunci), uji skenario source nambah kolom / ganti tipe
 - [ ] Step CI "incremental vs full rebuild harus identik"
-- [ ] Observability: SLA per tabel, alert Discord kalau freshness `warn`/`error`, metrik run DAG ke Prometheus/Grafana
+- [ ] Observability: SLA per tabel, alert Telegram kalau freshness `warn`/`error`, metrik run DAG ke Prometheus/Grafana
 - [ ] Silver incremental by `_batch_date` (biar nggak scan bronze penuh, lihat ADR-0001)
 - [ ] Prosedur backfill terdokumentasi (`docs/runbook.md`): backfill, re-run, rollback
 - [ ] `dbt docs generate` → publish ke GitHub Pages (lineage graph)
@@ -182,7 +182,7 @@ plus diagram fase dari `docs/architecture/`.
 |---|---|
 | Sandbox nolak DML (MERGE) | Bronze append-only; `fct_materialization: table` |
 | Table expire 60 hari | Semua bisa di-rebuild dari generator + dbt |
-| Jatah query 1 TiB/bulan habis | Guard dry-run, `maximum_bytes_billed`, alert Discord |
+| Jatah query 1 TiB/bulan habis | Guard dry-run, `maximum_bytes_billed`, alert Telegram |
 | Jatah storage sandbox 10 GiB habis (seumur hidup, nggak balik walau data dihapus) | Counter storage, data besar diagregasi dulu di Spark sebelum load |
 | Kredit trial habis / ketagih | Nggak pernah upgrade, no resource 24 jam, budget alert, `terraform destroy` |
 | 90 hari trial kebuang | Daftar trial setelah persiapan Fase 6 selesai |

@@ -11,7 +11,7 @@ dan budget project ini Rp0.
 - Guard dry-run sebelum query ad-hoc; `maximum_bytes_billed` di profile dbt.
 - Counter harian dari `INFORMATION_SCHEMA.JOBS_BY_PROJECT` (pakai `total_bytes_billed`)
   + storage dari `INFORMATION_SCHEMA.TABLE_STORAGE`, proyeksi linear ke akhir bulan.
-- Alert Discord kalau proyeksi > 70% jatah gratis.
+- Alert Telegram kalau proyeksi > 70% jatah gratis.
 - Semua ini siap **sebelum** query pertama ke BigQuery.
 
 ## Konsekuensi

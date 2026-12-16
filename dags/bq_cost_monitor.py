@@ -17,6 +17,6 @@ with DAG(
     tags=["portfolio", "finops"],
 ) as dag:
     refresh = PythonOperator(task_id="refresh_usage", python_callable=refresh_usage)
-    # retries=0: kalau gagal setelah terkirim, jangan kirim pesan Discord dobel
+    # retries=0: kalau gagal setelah terkirim, jangan kirim pesan Telegram dobel
     report = PythonOperator(task_id="report_usage", python_callable=report_usage, retries=0)
     refresh >> report

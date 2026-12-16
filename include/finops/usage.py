@@ -1,4 +1,4 @@
-"""Counter pemakaian BigQuery: INFORMATION_SCHEMA -> ops.bq_usage_daily -> laporan Discord.
+"""Counter pemakaian BigQuery: INFORMATION_SCHEMA -> ops.bq_usage_daily -> laporan Telegram.
 
 Sandbox nggak mendukung DML, jadi tabel dibangun ulang dengan CREATE OR REPLACE TABLE.
 Sumbernya menyimpan riwayat 180 hari, dan query counter ini sendiri ikut tercatat di run berikutnya.
@@ -9,7 +9,7 @@ import datetime as dt
 import os
 from zoneinfo import ZoneInfo
 
-from finops import bq_guard
+from finops import bq_guard, telegram
 from finops.cost import Report, project_month_end
 
 # Asumsi: bulan tagihan Google Cloud mengikuti Pacific Time.
@@ -71,20 +71,15 @@ def build_report(client, now: dt.datetime) -> Report:
     return Report(billed, project_month_end(billed, now), scalar(storage_sql(client.project)))
 
 
-def send_discord(text: str) -> None:
-    import requests
-
-    r = requests.post(os.environ["DISCORD_WEBHOOK_URL"], json={"content": text}, timeout=30)
-    if not r.ok:
-        # Jangan pakai raise_for_status(): pesannya memuat URL webhook, dan itu secret
-        raise RuntimeError(f"Discord menolak pesan: HTTP {r.status_code}")
+def current_report() -> str:
+    now = dt.datetime.now(ZoneInfo(BILLING_TZ))
+    return build_report(bq_guard.get_client(), now).message(now)
 
 
 def report_usage() -> None:
-    now = dt.datetime.now(ZoneInfo(BILLING_TZ))
-    text = build_report(bq_guard.get_client(), now).message(now)
+    text = current_report()
     print(text)
-    if os.getenv("DISCORD_WEBHOOK_URL"):
-        send_discord(text)
+    if os.getenv("TELEGRAM_BOT_TOKEN") and os.getenv("TELEGRAM_USER_ID"):
+        telegram.send(text)
     else:
-        print("DISCORD_WEBHOOK_URL kosong, laporan cuma masuk log")
+        print("TELEGRAM_BOT_TOKEN / TELEGRAM_USER_ID kosong, laporan cuma masuk log")
