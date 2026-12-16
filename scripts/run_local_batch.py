@@ -23,6 +23,7 @@ def main() -> None:
     ap.add_argument("--start", required=True)
     ap.add_argument("--end", help="default = start")
     ap.add_argument("--landing", default="./data/landing")
+    ap.add_argument("--target", choices=["local", "bq"], help="default = env DWH_TARGET")
     a = ap.parse_args()
 
     d = dt.date.fromisoformat(a.start)
@@ -30,7 +31,7 @@ def main() -> None:
     while d <= end:
         generate_batch(d.isoformat(), a.landing)
         for e in ENTITIES:
-            load_file(e, d.isoformat(), landing_dir=a.landing)
+            load_file(e, d.isoformat(), landing_dir=a.landing, target=a.target)
         d += dt.timedelta(days=1)
 
 

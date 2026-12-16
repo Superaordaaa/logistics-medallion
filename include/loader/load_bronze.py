@@ -78,9 +78,10 @@ def _load_bigquery(path: str, table: str, cols: list[str]) -> int:
     return job.output_rows or 0
 
 
-def load_file(entity: str, batch_date: str, landing_dir: str = "/opt/airflow/data/landing") -> int:
+def load_file(entity: str, batch_date: str, landing_dir: str = "/opt/airflow/data/landing",
+              target: str | None = None) -> int:
     src = str(Path(landing_dir) / batch_date / f"{entity}.csv")
-    target = os.getenv("DWH_TARGET", "local")
+    target = target or os.getenv("DWH_TARGET", "local")
     table = f"raw_{entity}"
     tmp, cols = _with_metadata(src, batch_date)
     try:
