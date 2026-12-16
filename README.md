@@ -23,17 +23,7 @@ Detail tiap fase: [docs/PROJECT_PLAN.md](docs/PROJECT_PLAN.md)
 
 ## Arsitektur
 
-```mermaid
-flowchart LR
-    G[Generator Python] -->|CSV| L[(landing)]
-    L -->|COPY| B[(bronze<br/>append-only)]
-    B -->|dbt| S[(silver<br/>bersih + dedupe)]
-    S -->|dbt| Gd[(gold<br/>fakta, dimensi, mart)]
-    Gd --> SS[Superset]
-    BQ[(BigQuery<br/>riwayat query)] --> U[(ops<br/>pemakaian harian)]
-    U --> SS
-    U --> T[Telegram]
-```
+![Arsitektur pipeline saat ini](docs/img/arsitektur.png)
 
 Airflow menjalankan semuanya tiap hari: pipeline jam 06:00 WIB, laporan biaya jam 07:00 WIB.
 Pipeline sekarang jalan di Postgres; BigQuery baru dipakai untuk pemantauan biaya, dan pipeline-nya pindah di Fase 3.

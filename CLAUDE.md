@@ -25,7 +25,7 @@ Repo ini dipamerin di GitHub + seri post LinkedIn, jadi kejelasan, dokumentasi, 
 
 ## Struktur
 ```
-dags/                     Airflow DAG (logistics_medallion)
+dags/                     Airflow DAG (logistics_medallion, bq_cost_monitor)
 include/generator/        generator data, deterministik per tanggal, sengaja kotor, + perubahan customer (CUSTOMER_CHANGES)
 include/loader/           load CSV → bronze (DWH_TARGET=local: Postgres COPY, bq: BigQuery load job)
 include/finops/           bq_guard (dry-run), usage (counter + laporan Telegram), cost (hitungan murni, dites di CI), telegram (bot), mirror (ke Postgres)
@@ -63,7 +63,7 @@ dbt source freshness --profiles-dir . --target local
   kalau arsitektur berubah → update diagram di `docs/architecture/`
 - Commit kecil & deskriptif; satu fase = satu (atau beberapa) PR + git tag sesuai plan
 
-## Status saat ini (15 Des 2026)
+## Status saat ini (16 Des 2026)
 - Fase 0 jalan: stack sehat, DAG catchup 1–13 Des sukses, repo public `Superaordaaa/logistics-medallion`, CI GitHub hijau. Belum: tag `v0.0-setup`.
 - Fase 1 selesai, PR #1 sudah di-merge ke `main` (14 Des): backfill Sep–Nov, SCD2 `dim_customer_history` (ADR-0006),
   `dim_date`, mart point-in-time, `dbt build` 46/46, idempotency & incremental = full rebuild lolos, baseline di
@@ -71,7 +71,7 @@ dbt source freshness --profiles-dir . --target local
   Belum: tag `v0.1-postgres-local` di `main` (tunggu "oke" Audra).
 - Fase 2 berjalan (branch `phase-2-finops`): guard, counter, proyeksi, DAG `bq_cost_monitor` sudah jalan
   ke sandbox asli (16 Des). Dashboard `finops-bigquery` jalan.
-  Semua item selesai; tinggal push + PR + tag `v0.2-finops` setelah Audra bilang "oke".
+  Semua item selesai, PR #2 terbuka; tinggal merge (Audra) + tag `v0.2-finops` setelah "oke".
 - Reset DWH dev (mis. setelah generator berubah): drop & create schema bronze/silver/gold, backfill ulang, clear DAG run.
 - Belum diuji: target BigQuery. sqlfluff jalan di CI tapi masih 49 pelanggaran (belum blocking).
 - Fase 5–6 (Kafka, Spark, GCP): Audra mau ngerjain sendiri. Claude jelaskan konsep, kasih langkah kecil, review hasil;

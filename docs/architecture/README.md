@@ -55,7 +55,21 @@ flowchart LR
     CI{{GitHub Actions}} -. test .-> B & S & Gd
 ```
 
-### v0.2–0.4: BigQuery sandbox + FinOps (Fase 2–4)
+### v0.2: FinOps, kondisi sekarang (Fase 2)
+Sumber gambar `docs/img/arsitektur.png` di README.
+```mermaid
+flowchart LR
+    G[Generator Python] -->|CSV| L[(landing)]
+    L -->|COPY| B[(bronze<br/>append-only)]
+    B -->|dbt| S[(silver<br/>bersih + dedupe)]
+    S -->|dbt| Gd[(gold<br/>fakta, dimensi, mart)]
+    Gd --> SS[Superset]
+    BQ[(BigQuery<br/>riwayat query)] --> U[(ops<br/>pemakaian harian)]
+    U --> SS
+    U --> T[Telegram]
+```
+
+### v0.2–0.4: BigQuery sandbox + FinOps (rencana akhir Fase 4)
 ```mermaid
 flowchart LR
     G[Generator] --> L[(landing/)]
