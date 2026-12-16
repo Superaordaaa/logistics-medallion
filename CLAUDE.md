@@ -29,7 +29,7 @@ dags/                     Airflow DAG (logistics_medallion, bq_cost_monitor)
 include/generator/        generator data, deterministik per tanggal, sengaja kotor, + perubahan customer (CUSTOMER_CHANGES)
 include/loader/           load CSV → bronze (DWH_TARGET=local: Postgres COPY, bq: BigQuery load job)
 include/finops/           bq_guard (dry-run), usage (counter + laporan Telegram), cost (hitungan murni, dites di CI), telegram (bot), mirror (ke Postgres)
-include/migration/        reconcile: cocokkan gold Postgres vs BigQuery
+include/migration/        backfill bronze ke BigQuery, reconcile gold Postgres vs BigQuery
 dbt/logistics_dwh/        dbt project, profiles.yml punya target local & bq
 scripts/                  run_local_batch.py (generate+load tanpa Airflow, juga di-mount ke container), gold_fingerprint.sql
 bi/                       Superset (profile compose `bi`): Dockerfile + psycopg2, config, bootstrap.py (dashboard via REST API)
@@ -74,6 +74,8 @@ dbt source freshness --profiles-dir . --target local
   bot Telegram, dashboard `finops-bigquery`.
 - Fase 3 berjalan (branch `phase-3-bq-migration`): DAG bisa jalan ke dua target sekaligus (`DWH_TARGETS=local,bq`),
   lalu `include/migration/reconcile.py` mencocokkan gold baris per baris.
+  Hasil 16 Des: 7 tabel gold identik, 46/46 di kedua target. Detail: `docs/migration.md`.
+  Belum: nyalakan `DWH_TARGETS=local,bq` di `.env` (setelah run 17 Des 06:00), tag `v0.3-bq-migration`.
 - Reset DWH dev (mis. setelah generator berubah): drop & create schema bronze/silver/gold, backfill ulang, clear DAG run.
 - sqlfluff jalan di CI tapi masih 49 pelanggaran (belum blocking).
 - Fase 5–6 (Kafka, Spark, GCP): Audra mau ngerjain sendiri. Claude jelaskan konsep, kasih langkah kecil, review hasil;
