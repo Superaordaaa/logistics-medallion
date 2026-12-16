@@ -62,7 +62,7 @@ flowchart LR
     L -->|load job| B[(BigQuery<br/>bronze)]
     B -->|dbt target bq| S[(silver)] --> Gd[(gold<br/>partition + cluster)]
     Gd --> LS[Looker Studio]
-    IS[(INFORMATION_SCHEMA<br/>JOBS / TABLE_STORAGE)] --> OPS[(ops.bq_usage_daily)]
+    IS[(INFORMATION_SCHEMA.JOBS<br/>+ metadata tabel)] --> OPS[(ops.bq_usage_daily)]
     OPS --> TG[Telegram alert]
     PG[(Postgres<br/>gold)] <-->|rekonsiliasi| Gd
     AF{{Airflow lokal}} -.-> G & B & S & OPS

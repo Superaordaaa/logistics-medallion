@@ -46,10 +46,12 @@ def month_sql(project: str, month_start: dt.date) -> str:
     )
 
 
-def storage_sql(project: str) -> str:
-    return (
-        "SELECT COALESCE(SUM(total_logical_bytes), 0) AS n "
-        f"FROM `{project}.{_region()}.INFORMATION_SCHEMA.TABLE_STORAGE` WHERE NOT deleted"
+def storage_bytes(client) -> int:
+    """Ukuran semua tabel lewat metadata API (gratis). TABLE_STORAGE butuh diaktifkan admin project dulu."""
+    return sum(
+        client.get_table(t.reference).num_bytes or 0
+        for d in client.list_datasets()
+        for t in client.list_tables(d.reference)
     )
 
 
@@ -64,11 +66,9 @@ def refresh_usage() -> None:
 
 
 def build_report(client, now: dt.datetime) -> Report:
-    def scalar(sql: str) -> int:
-        return int(next(iter(bq_guard.run(client, sql))).n)
-
-    billed = scalar(month_sql(client.project, now.date().replace(day=1)))
-    return Report(billed, project_month_end(billed, now), scalar(storage_sql(client.project)))
+    rows = bq_guard.run(client, month_sql(client.project, now.date().replace(day=1)))
+    billed = int(next(iter(rows)).n)
+    return Report(billed, project_month_end(billed, now), storage_bytes(client))
 
 
 def current_report() -> str:

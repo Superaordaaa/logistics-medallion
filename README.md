@@ -76,7 +76,7 @@ docker compose exec airflow-scheduler bash -c \
 ## Phase 1b: pindah ke BigQuery sandbox
 
 1. Bikin project GCP, buka BigQuery, dan pastikan banner "Sandbox" muncul.
-2. IAM, lalu Service Account, dengan role **BigQuery Data Editor**, **Job User**, **Resource Viewer**, dan **Metadata Viewer** (dua terakhir untuk counter biaya, lihat [docs/finops.md](docs/finops.md)). Download key JSON ke `keys/gcp-sa.json` (folder ini **jangan di-commit**).
+2. IAM, lalu Service Account, dengan role **BigQuery Data Editor**, **Job User**, dan **Resource Viewer** (yang terakhir untuk counter biaya, lihat [docs/finops.md](docs/finops.md)). Download key JSON ke `keys/gcp-sa.json` (folder ini **jangan di-commit**).
 3. Di `.env`: `DWH_TARGET=bq`, isi `GCP_PROJECT_ID`, `BQ_LOCATION`.
 4. `docker compose up -d` (biar env baru kebaca), terus clear/run ulang DAG.
 

@@ -58,13 +58,13 @@ dan standar production-grade (CI, test, idempotency, observability, ADR).
 **Selesai kalau:** dashboard jalan + README lengkap → `v0.1-postgres-local`.
 
 ## Fase 2: FinOps foundation (minggu 4)
-Kode ada di `include/finops/`, sudah dites dengan client palsu. **Belum pernah jalan ke BigQuery asli**, jadi item di bawah belum dicentang.
-- [ ] Project sandbox + service account (4 role, lihat `docs/finops.md`), dimajukan dari Fase 3
-- [ ] `finops/bq_guard.py`: dry-run sebelum query, tolak kalau > limit (minimum billing 10 MB dihitung) · kode siap
-- [ ] Dataset `ops` + `ops.bq_usage_daily` dari `INFORMATION_SCHEMA.JOBS_BY_PROJECT` (`total_bytes_billed`) · kode siap
-- [ ] Storage dari `INFORMATION_SCHEMA.TABLE_STORAGE` vs jatah 10 GiB · kode siap
-- [ ] Proyeksi akhir bulan + simulasi USD ($6.25/TiB di atas 1 TiB) · kode siap
-- [ ] DAG `bq_cost_monitor` → Telegram (✅ aman / ⚠️ proyeksi > 70%) · kode siap
+Kode ada di `include/finops/`, cara setup di `docs/finops.md`.
+- [x] Project sandbox + service account (3 role, lihat `docs/finops.md`), dimajukan dari Fase 3
+- [x] `finops/bq_guard.py`: dry-run sebelum query, tolak kalau > limit (minimum billing 10 MB dihitung)
+- [x] Dataset `ops` + `ops.bq_usage_daily` dari `INFORMATION_SCHEMA.JOBS_BY_PROJECT` (`total_bytes_billed`)
+- [x] Storage dari metadata tabel (`num_bytes`) vs jatah 10 GiB
+- [x] Proyeksi akhir bulan + simulasi USD ($6.25/TiB di atas 1 TiB)
+- [x] DAG `bq_cost_monitor` → Telegram (✅ aman / ⚠️ proyeksi > 70%)
 - [ ] Panel dashboard: kumulatif harian vs batas 1 TiB (setelah ada data; Superset butuh driver BigQuery)
 
 **Selesai kalau:** alert kekirim, proyeksi masuk akal → `v0.2-finops`. (ADR-0003)

@@ -10,7 +10,7 @@ dan budget project ini Rp0.
 ## Keputusan
 - Guard dry-run sebelum query ad-hoc; `maximum_bytes_billed` di profile dbt.
 - Counter harian dari `INFORMATION_SCHEMA.JOBS_BY_PROJECT` (pakai `total_bytes_billed`)
-  + storage dari `INFORMATION_SCHEMA.TABLE_STORAGE`, proyeksi linear ke akhir bulan.
+  + storage dari metadata tabel (`num_bytes`, API gratis), proyeksi linear ke akhir bulan.
 - Alert Telegram kalau proyeksi > 70% jatah gratis.
 - Semua ini siap **sebelum** query pertama ke BigQuery.
 
@@ -19,7 +19,8 @@ dan budget project ini Rp0.
 - ✅ Risiko kehabisan jatah terdeteksi lebih awal.
 - ⚠️ Sandbox nggak mendukung DML, jadi `ops.bq_usage_daily` dibangun ulang dengan `CREATE OR REPLACE TABLE`
   dari riwayat 180 hari. Riwayat yang lebih tua hilang.
-- ⚠️ `TABLE_STORAGE` menunjukkan storage yang terpakai sekarang, bukan akumulasi jatah seumur hidup.
+- ⚠️ `INFORMATION_SCHEMA.TABLE_STORAGE` nggak dipakai karena harus diaktifkan dulu oleh admin project.
+- ⚠️ Angka storage menunjukkan storage yang terpakai sekarang, bukan akumulasi jatah seumur hidup.
   Anggap angkanya batas bawah.
 - ⚠️ Query counter ikut ditagih (minimum 10 MB per query), tapi kecil dibanding 1 TiB.
 - ⚠️ Proyeksi linear kurang akurat untuk pemakaian yang berat di awal bulan (misal backfill).

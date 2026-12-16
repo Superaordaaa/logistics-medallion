@@ -69,8 +69,8 @@ dbt source freshness --profiles-dir . --target local
   `dim_date`, mart point-in-time, `dbt build` 46/46, idempotency & incremental = full rebuild lolos, baseline di
   `docs/baseline.md`, dashboard Superset `direct-margin` via `python bi/bootstrap.py` (angka dicek = SQL langsung).
   Belum: tag `v0.1-postgres-local` di `main` (tunggu "oke" Audra).
-- Fase 2 berjalan (branch `phase-2-finops`): guard, counter, proyeksi, DAG `bq_cost_monitor` sudah ditulis dan dites dengan
-  client palsu. Belum pernah jalan ke BigQuery asli; menunggu sandbox, key, dan bot Telegram (`docs/finops.md`).
+- Fase 2 berjalan (branch `phase-2-finops`): guard, counter, proyeksi, DAG `bq_cost_monitor` sudah jalan
+  ke sandbox asli (16 Des). Sisa: panel dashboard biaya.
 - Reset DWH dev (mis. setelah generator berubah): drop & create schema bronze/silver/gold, backfill ulang, clear DAG run.
 - Belum diuji: target BigQuery. sqlfluff jalan di CI tapi masih 49 pelanggaran (belum blocking).
 - Fase 5–6 (Kafka, Spark, GCP): Audra mau ngerjain sendiri. Claude jelaskan konsep, kasih langkah kecil, review hasil;

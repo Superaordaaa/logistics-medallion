@@ -31,6 +31,16 @@ class FakeClient:
         return FakeJob(rows=[types.SimpleNamespace(n=self.values.pop(0))] if self.values else [])
 
 
+    def list_datasets(self):
+        return [types.SimpleNamespace(reference="gold")]
+
+    def list_tables(self, dataset):
+        return [types.SimpleNamespace(reference="fct"), types.SimpleNamespace(reference="view")]
+
+    def get_table(self, ref):
+        return types.SimpleNamespace(num_bytes={"fct": 2 * GIB, "view": None}[ref])
+
+
 @pytest.fixture(autouse=True)
 def fake_bigquery(monkeypatch):
     """CI nggak punya google-cloud-bigquery, jadi modulnya dipalsukan."""
@@ -87,13 +97,11 @@ def test_guard_passes_server_side_limit():
     assert client.executed == [("select 1", 50 * MIB)]
 
 
-def test_build_report(monkeypatch):
-    monkeypatch.setenv("BQ_LOCATION", "US")
-    client = FakeClient(values=[10 * GIB, 2 * GIB])
+def test_build_report():
+    client = FakeClient(values=[10 * GIB])
     r = usage.build_report(client, dt.datetime(2026, 11, 11))
     assert (r.billed_mtd, r.projected, r.storage) == (10 * GIB, 30 * GIB, 2 * GIB)
     assert "DATE '2026-11-01'" in client.executed[0][0]
-    assert "region-us" in client.executed[1][0]
 
 
 @pytest.fixture

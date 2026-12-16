@@ -1,6 +1,6 @@
 # FinOps BigQuery
 
-Status: kode siap dan dites dengan client palsu. Belum pernah dijalankan ke BigQuery asli.
+Status: guard, counter, dan laporan sudah dites ke BigQuery sandbox asli (16 Des 2026).
 
 ## Cara kerja
 1. **Guard** (`finops.bq_guard`): dry-run (gratis), dibulatkan ke aturan tagihan (minimum 10 MB per tabel), lalu ditolak kalau melewati batas 1 GB.
@@ -23,7 +23,6 @@ Hari dan bulan dihitung dalam Pacific Time, dengan asumsi bulan tagihan Google C
    | BigQuery Data Editor | bikin dataset & tabel |
    | BigQuery Job User | menjalankan query & load job |
    | BigQuery Resource Viewer | `bigquery.jobs.listAll`, dibutuhkan `JOBS_BY_PROJECT` |
-   | BigQuery Metadata Viewer | `TABLE_STORAGE` |
 
 3. Download key JSON ke `keys/gcp-sa.json` (sudah di-ignore git).
 4. Siapkan bot Telegram (bagian di bawah).
@@ -49,4 +48,4 @@ docker compose exec airflow-scheduler python -m finops.bq_guard /opt/airflow/scr
 
 ## Sumber
 - [Pricing](https://cloud.google.com/bigquery/pricing) · [Sandbox](https://cloud.google.com/bigquery/docs/sandbox)
-- [JOBS](https://cloud.google.com/bigquery/docs/information-schema-jobs) · [TABLE_STORAGE](https://cloud.google.com/bigquery/docs/information-schema-table-storage)
+- [JOBS](https://cloud.google.com/bigquery/docs/information-schema-jobs)
