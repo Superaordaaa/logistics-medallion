@@ -1,9 +1,10 @@
-"""Bikin dashboard "Direct Margin" di Superset lewat REST API, dari gold.mart_direct_margin_daily.
+"""Bikin dashboard Superset lewat REST API: "Direct Margin Harian" dan "FinOps BigQuery".
 
 Idempotent: database, dataset, chart, dan dashboard dicari dulu berdasarkan nama; kalau sudah ada, di-update.
 Jalankan dari host setelah `docker compose --profile bi up -d --build superset`:
 
-    python bi/bootstrap.py
+    python bi/bootstrap.py                  # direct-margin, dari gold.mart_direct_margin_daily
+    python bi/bootstrap.py finops-bigquery  # dari ops.bq_usage_monthly, diisi DAG bq_cost_monitor
 
 Env (opsional): SUPERSET_URL (default http://localhost:8088), SUPERSET_USER / SUPERSET_PASSWORD (admin/admin),
 SUPERSET_DWH_URI untuk koneksi dari container Superset ke Postgres (default postgres:5432, db/user `dwh`).
@@ -27,8 +28,6 @@ PASSWORD = os.environ.get("SUPERSET_PASSWORD", "admin")
 DB_NAME = "dwh (Postgres lokal)"
 # URI dilihat dari dalam container Superset (host `postgres`, port internal 5432), bukan dari host (localhost:5433).
 DB_URI = os.environ.get("SUPERSET_DWH_URI", "postgresql+psycopg2://dwh:dwh@postgres:5432/dwh")
-SCHEMA, TABLE = "gold", "mart_direct_margin_daily"
-DASH_TITLE, DASH_SLUG = "Direct Margin Harian", "direct-margin"
 
 METRICS = [
     # metric_name, expression, label, d3format
@@ -85,6 +84,41 @@ CHARTS = [
     }, 12, 3),
 ]
 
+FINOPS_METRICS = [
+    ("quota_used_pct",
+     "1.0 * SUM(CASE WHEN is_current_month THEN bytes_billed ELSE 0 END) / MAX(free_query_bytes)",
+     "Jatah query terpakai", ".4%"),
+    ("billed_mib_month", "SUM(CASE WHEN is_current_month THEN bytes_billed ELSE 0 END) / 1048576.0",
+     "MiB ditagih bulan ini", ",.0f"),
+    ("queries_month", "SUM(CASE WHEN is_current_month THEN query_count ELSE 0 END)", "Query bulan ini", ",d"),
+    ("billed_mib", "SUM(bytes_billed) / 1048576.0", "MiB ditagih", ",.0f"),
+    ("billed_mib_mtd", "MAX(bytes_billed_mtd) / 1048576.0", "Kumulatif bulan berjalan (MiB)", ",.0f"),
+    ("free_mib", "MAX(free_query_bytes) / 1048576.0", "Jatah gratis 1 TiB (MiB)", ",.0f"),
+]
+
+FINOPS_CHARTS = [
+    ("Jatah query 1 TiB terpakai bulan ini", big_number("quota_used_pct", ".4%"), 4, 1),
+    ("MiB ditagih bulan ini", big_number("billed_mib_month", ",.0f"), 4, 1),
+    ("Jumlah query bulan ini", big_number("queries_month", ",d"), 4, 1),
+    ("Kumulatif bulanan vs jatah 1 TiB (MiB, skala log)", {
+        "viz_type": "echarts_timeseries_line", "x_axis": "usage_date", "time_grain_sqla": "P1D",
+        "metrics": ["billed_mib_mtd", "free_mib"], "groupby": [], "y_axis_format": ",.0f", "logAxis": True,
+        "markerEnabled": True, "show_legend": True, "row_limit": 10000, **COMMON,
+    }, 7, 2),
+    ("MiB ditagih per hari", {
+        "viz_type": "echarts_timeseries_bar", "x_axis": "usage_date", "time_grain_sqla": "P1D",
+        "metrics": ["billed_mib"], "groupby": [], "y_axis_format": ",.0f", "show_value": True,
+        "show_legend": False, "row_limit": 10000, **COMMON,
+    }, 5, 2),
+]
+
+DASHBOARDS = {
+    "direct-margin": {"title": "Direct Margin Harian", "schema": "gold", "table": "mart_direct_margin_daily",
+                      "time_col": "order_date", "metrics": METRICS, "charts": CHARTS},
+    "finops-bigquery": {"title": "FinOps BigQuery", "schema": "ops", "table": "bq_usage_monthly",
+                        "time_col": "usage_date", "metrics": FINOPS_METRICS, "charts": FINOPS_CHARTS},
+}
+
 
 class Api:
     def __init__(self) -> None:
@@ -115,41 +149,45 @@ class Api:
         return self.call("POST", f"{resource}/", json=body)["id"]
 
 
-def main() -> None:
+def main(slug: str) -> None:
+    if slug not in DASHBOARDS:
+        sys.exit(f"Dashboard tidak dikenal: {slug}. Pilihan: {', '.join(DASHBOARDS)}")
+    spec = DASHBOARDS[slug]
+    title_dash, schema, table, spec_metrics = spec["title"], spec["schema"], spec["table"], spec["metrics"]
     api = Api()
 
     db_id = api.upsert("database", "database_name", DB_NAME,
                        {"database_name": DB_NAME, "sqlalchemy_uri": DB_URI, "expose_in_sqllab": True})
     print(f"database  {db_id}  {DB_NAME}")
 
-    ds_id = api.find("dataset", "table_name", TABLE)
+    ds_id = api.find("dataset", "table_name", table)
     if not ds_id:
-        ds_id = api.call("POST", "dataset/", json={"database": db_id, "schema": SCHEMA, "table_name": TABLE})["id"]
+        ds_id = api.call("POST", "dataset/", json={"database": db_id, "schema": schema, "table_name": table})["id"]
     api.call("PUT", f"dataset/{ds_id}/refresh")
     current = api.call("GET", f"dataset/{ds_id}")["result"]
     existing = {m["metric_name"]: m["id"] for m in current["metrics"]}
     metrics = [{**({"id": existing[n]} if n in existing else {}),
                 "metric_name": n, "expression": e, "verbose_name": label, "d3format": fmt}
-               for n, e, label, fmt in METRICS]
+               for n, e, label, fmt in spec_metrics]
     # metric bawaan Superset (count) dipertahankan supaya chart lain yang mungkin memakainya tidak rusak
-    ours = {m[0] for m in METRICS}
+    ours = {m[0] for m in spec_metrics}
     metrics += [{"id": m["id"], "metric_name": m["metric_name"], "expression": m["expression"]}
                 for m in current["metrics"] if m["metric_name"] not in ours]
     api.call("PUT", f"dataset/{ds_id}?override_columns=false",
-             json={"main_dttm_col": "order_date", "metrics": metrics})
-    print(f"dataset   {ds_id}  {SCHEMA}.{TABLE}  ({len(METRICS)} metric)")
+             json={"main_dttm_col": spec["time_col"], "metrics": metrics})
+    print(f"dataset   {ds_id}  {schema}.{table}  ({len(spec_metrics)} metric)")
 
-    dash_id = api.find("dashboard", "slug", DASH_SLUG) or api.call(
-        "POST", "dashboard/", json={"dashboard_title": DASH_TITLE, "slug": DASH_SLUG})["id"]
+    dash_id = api.find("dashboard", "slug", slug) or api.call(
+        "POST", "dashboard/", json={"dashboard_title": title_dash, "slug": slug})["id"]
 
     layout = {
         "DASHBOARD_VERSION_KEY": "v2",
         "ROOT_ID": {"type": "ROOT", "id": "ROOT_ID", "children": ["GRID_ID"]},
         "GRID_ID": {"type": "GRID", "id": "GRID_ID", "children": [], "parents": ["ROOT_ID"]},
-        "HEADER_ID": {"type": "HEADER", "id": "HEADER_ID", "meta": {"text": DASH_TITLE}},
+        "HEADER_ID": {"type": "HEADER", "id": "HEADER_ID", "meta": {"text": title_dash}},
     }
     heights = {1: 25, 2: 50, 3: 55}
-    for title, params, width, row in CHARTS:
+    for title, params, width, row in spec["charts"]:
         params = {**params, "datasource": f"{ds_id}__table"}
         chart_id = api.upsert("chart", "slice_name", title, {
             "slice_name": title, "viz_type": params["viz_type"], "datasource_id": ds_id,
@@ -170,12 +208,12 @@ def main() -> None:
         print(f"chart     {chart_id}  {title}")
 
     api.call("PUT", f"dashboard/{dash_id}", json={
-        "dashboard_title": DASH_TITLE, "slug": DASH_SLUG, "published": True,
+        "dashboard_title": title_dash, "slug": slug, "published": True,
         "position_json": json.dumps(layout),
         "json_metadata": json.dumps({"refresh_frequency": 0, "color_scheme": "supersetColors"}),
     })
-    print(f"dashboard {dash_id}  {URL}/superset/dashboard/{DASH_SLUG}/")
+    print(f"dashboard {dash_id}  {URL}/superset/dashboard/{slug}/")
 
 
 if __name__ == "__main__":
-    main()
+    main(sys.argv[1] if len(sys.argv) > 1 else "direct-margin")

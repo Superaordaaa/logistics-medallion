@@ -27,7 +27,7 @@ dan standar production-grade (CI, test, idempotency, observability, ADR).
 |---|---|---|---|---|
 | 0. Setup + CI | 1 | Stack jalan, CI hijau | `v0.0-setup` | Rp0 |
 | 1. Medallion lokal | 1–3 | Bronze/silver/gold + dashboard di Postgres | `v0.1-postgres-local` | Rp0 |
-| 2. FinOps foundation | 4 | Guard dry-run, counter usage, alert Discord | `v0.2-finops` | Rp0 |
+| 2. FinOps foundation | 4 | Guard dry-run, counter usage, alert Telegram | `v0.2-finops` | Rp0 |
 | 3. Migrasi ke BigQuery | 5–6 | Target `bq` jalan + rekonsiliasi lolos | `v0.3-bq-migration` | Rp0 (sandbox) |
 | 4. Optimasi BigQuery | 7 | Partition/cluster + angka before/after | `v0.4-bq-optimized` | Rp0 (sandbox) |
 | 5. Spark + Kafka | 8–12 | Spark batch telemetri besar + Structured Streaming | `v0.5-spark-streaming` | Rp0 |
@@ -58,17 +58,18 @@ dan standar production-grade (CI, test, idempotency, observability, ADR).
 **Selesai kalau:** dashboard jalan + README lengkap → `v0.1-postgres-local`.
 
 ## Fase 2: FinOps foundation (minggu 4)
-- [ ] `ops/bq_guard.py`: dry-run sebelum query, tolak kalau > limit (minimum billing 10 MB dihitung)
-- [ ] Dataset `ops` + `ops.bq_usage_daily` dari `INFORMATION_SCHEMA.JOBS_BY_PROJECT` (`total_bytes_billed`)
-- [ ] Storage dari `INFORMATION_SCHEMA.TABLE_STORAGE` vs jatah 10 GiB
-- [ ] Proyeksi akhir bulan + simulasi USD ($6.25/TiB di atas 1 TiB)
-- [ ] DAG `bq_cost_monitor` → Discord (✅ aman / ⚠️ proyeksi > 70%)
-- [ ] Panel dashboard: kumulatif harian vs batas 1 TiB
+Kode ada di `include/finops/`, cara setup di `docs/finops.md`.
+- [x] Project sandbox + service account (3 role, lihat `docs/finops.md`), dimajukan dari Fase 3
+- [x] `finops/bq_guard.py`: dry-run sebelum query, tolak kalau > limit (minimum billing 10 MB dihitung)
+- [x] Dataset `ops` + `ops.bq_usage_daily` dari `INFORMATION_SCHEMA.JOBS_BY_PROJECT` (`total_bytes_billed`)
+- [x] Storage dari metadata tabel (`num_bytes`) vs jatah 10 GiB
+- [x] Proyeksi akhir bulan + simulasi USD ($6.25/TiB di atas 1 TiB)
+- [x] DAG `bq_cost_monitor` → Telegram (✅ aman / ⚠️ proyeksi > 70%)
+- [x] Panel dashboard: kumulatif harian vs batas 1 TiB (`bi/bootstrap.py finops-bigquery`, data disalin ke Postgres)
 
 **Selesai kalau:** alert kekirim, proyeksi masuk akal → `v0.2-finops`. (ADR-0003)
 
 ## Fase 3: Migrasi ke BigQuery (minggu 5–6)
-- [ ] Project sandbox + service account (Data Editor + Job User)
 - [ ] `DWH_TARGET=bq`, jalankan DAG. Cek MERGE `fct_shipment` (fallback `fct_materialization: table`)
 - [ ] Script rekonsiliasi Postgres vs BigQuery: row count + revenue/margin per hari harus identik
 - [ ] Rekonsiliasi jadi task di DAG
@@ -93,6 +94,7 @@ Lihat `streaming/README.md` dan ADR-0005. Jalankan per profile compose biar RAM 
 - [ ] Service `spark` (profile `spark`, image resmi `apache/spark`, local mode) + job PySpark dipanggil dari Airflow
 - [ ] Job `telemetry_daily`: jarak tempuh, jam jalan vs idle, kecepatan rata-rata/maks, deteksi stop > 30 menit per truk per hari
 - [ ] Output Parquet → load job ke `bronze.raw_truck_daily` → dbt gold `fct_truck_utilization` (join `fct_shipment`)
+- [ ] Hitung dulu ukuran telemetri sebelum load ke BigQuery: jatah storage sandbox 10 GiB itu seumur hidup
 - [ ] Benchmark & tulis hasil: Spark vs Postgres vs BigQuery untuk agregasi yang sama (waktu, bytes scanned)
 - [ ] Tuning dasar: partition pruning, `repartition` vs `coalesce`, ukuran file output, broadcast join dim truk
 
@@ -139,7 +141,7 @@ Sisa:
 - [ ] Rapikan lint → jadikan step CI blocking
 - [ ] dbt **model contracts** di gold (kolom + tipe dikunci), uji skenario source nambah kolom / ganti tipe
 - [ ] Step CI "incremental vs full rebuild harus identik"
-- [ ] Observability: SLA per tabel, alert Discord kalau freshness `warn`/`error`, metrik run DAG ke Prometheus/Grafana
+- [ ] Observability: SLA per tabel, alert Telegram kalau freshness `warn`/`error`, metrik run DAG ke Prometheus/Grafana
 - [ ] Silver incremental by `_batch_date` (biar nggak scan bronze penuh, lihat ADR-0001)
 - [ ] Prosedur backfill terdokumentasi (`docs/runbook.md`): backfill, re-run, rollback
 - [ ] `dbt docs generate` → publish ke GitHub Pages (lineage graph)
@@ -180,7 +182,8 @@ plus diagram fase dari `docs/architecture/`.
 |---|---|
 | Sandbox nolak DML (MERGE) | Bronze append-only; `fct_materialization: table` |
 | Table expire 60 hari | Semua bisa di-rebuild dari generator + dbt |
-| Jatah 1 TiB / 10 GiB habis | Guard dry-run, `maximum_bytes_billed`, alert Discord |
+| Jatah query 1 TiB/bulan habis | Guard dry-run, `maximum_bytes_billed`, alert Telegram |
+| Jatah storage sandbox 10 GiB habis (seumur hidup, nggak balik walau data dihapus) | Counter storage, data besar diagregasi dulu di Spark sebelum load |
 | Kredit trial habis / ketagih | Nggak pernah upgrade, no resource 24 jam, budget alert, `terraform destroy` |
 | 90 hari trial kebuang | Daftar trial setelah persiapan Fase 6 selesai |
 | Data mirip data kantor | Semua data & nama dari generator, murni fiktif |

@@ -55,15 +55,30 @@ flowchart LR
     CI{{GitHub Actions}} -. test .-> B & S & Gd
 ```
 
-### v0.2–0.4: BigQuery sandbox + FinOps (Fase 2–4)
+### v0.2: FinOps, kondisi sekarang (Fase 2)
+Sumber gambar `docs/img/arsitektur.png` di README.
+```mermaid
+flowchart LR
+    G[Generator Python] -->|CSV| L[(landing)]
+    L -->|COPY| B[(bronze<br/>append-only)]
+    B -->|dbt| S[(silver<br/>bersih + dedupe)]
+    S -->|dbt| Gd[(gold<br/>fakta, dimensi, mart)]
+    Gd --> SS[Superset]
+    BQ[(BigQuery<br/>riwayat query)] --> U[(ops<br/>pemakaian harian)]
+    U --> SS
+    U --> T[Telegram]
+```
+
+### v0.2–0.4: BigQuery sandbox + FinOps (rencana akhir Fase 4)
 ```mermaid
 flowchart LR
     G[Generator] --> L[(landing/)]
     L -->|load job| B[(BigQuery<br/>bronze)]
     B -->|dbt target bq| S[(silver)] --> Gd[(gold<br/>partition + cluster)]
     Gd --> LS[Looker Studio]
-    IS[(INFORMATION_SCHEMA<br/>JOBS / TABLE_STORAGE)] --> OPS[(ops.bq_usage_daily)]
-    OPS --> DC[Discord alert]
+    IS[(INFORMATION_SCHEMA.JOBS<br/>+ metadata tabel)] --> OPS[(ops.bq_usage_daily)]
+    OPS --> PGO[(Postgres<br/>ops)] --> SF[Superset FinOps]
+    OPS --> TG[Telegram alert]
     PG[(Postgres<br/>gold)] <-->|rekonsiliasi| Gd
     AF{{Airflow lokal}} -.-> G & B & S & OPS
 ```
