@@ -94,7 +94,7 @@ flowchart LR
 flowchart LR
     G[Generator] --> L[(landing/)]
     L -->|load job| B[(BigQuery<br/>bronze)]
-    B -->|dbt target bq| S[(silver)] --> Gd[(gold<br/>partition + cluster)]
+    B -->|dbt target bq| S[(silver)] --> Gd[(gold)]
     Gd --> LS[Looker Studio]
     IS[(INFORMATION_SCHEMA.JOBS<br/>+ metadata tabel)] --> OPS[(ops.bq_usage_daily)]
     OPS --> PGO[(Postgres<br/>ops)] --> SF[Superset FinOps]
@@ -232,8 +232,9 @@ erDiagram
 |---|---|
 | v0.1 lokal | ✅ 14 Des 2026 |
 | v0.2 FinOps | ✅ 16 Des 2026 |
-| v0.3 BigQuery | 🟡 dua target jalan & gold identik (16 Des 2026). Mode paralel di jadwal harian belum dinyalakan |
-| v0.4–v1.0 | ⚪ belum mulai |
+| v0.3 BigQuery | ✅ 16 Des 2026, paralel harian sejak 17 Des |
+| v0.4 Optimasi BigQuery | ✅ diukur 17 Des 2026; partition opsional (ADR-0007) |
+| v0.5–v1.0 | ⚪ belum mulai |
 
 ## 8. Retrospective
 *(diisi di akhir Fase 7: keputusan mana yang tepat, apa yang bakal diubah, apa yang dipelajari)*

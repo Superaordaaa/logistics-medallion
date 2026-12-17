@@ -17,7 +17,7 @@ dengan budget **Rp0**.
 | 1 | Medallion lokal di Postgres + dashboard | ✅ Selesai |
 | 2 | FinOps: guard, counter, dan laporan biaya BigQuery | ✅ Selesai |
 | 3 | Migrasi ke BigQuery, hasil dicocokkan dengan Postgres | ✅ Selesai |
-| 4 | Optimasi BigQuery: partition/cluster | ⏳ Berikutnya |
+| 4 | Optimasi BigQuery: partition/cluster diukur | ✅ Selesai |
 | 5–7 | Spark & Kafka, GCP serverless, production-grade | 📋 Rencana |
 
 Detail tiap fase: [docs/PROJECT_PLAN.md](docs/PROJECT_PLAN.md)
@@ -27,7 +27,7 @@ Detail tiap fase: [docs/PROJECT_PLAN.md](docs/PROJECT_PLAN.md)
 ![Arsitektur pipeline saat ini](docs/img/arsitektur.png)
 
 Airflow menjalankan semuanya tiap hari: pipeline jam 06:00 WIB, laporan biaya jam 07:00 WIB.
-Pipeline yang sama bisa jalan di Postgres dan BigQuery. Jadwal harian default-nya Postgres; mode paralel dinyalakan lewat `DWH_TARGETS`.
+Pipeline yang sama bisa jalan di Postgres dan BigQuery. Default repo ini Postgres saja; mode paralel dinyalakan lewat `DWH_TARGETS`.
 Diagram lengkap per fase ada di [docs/architecture/](docs/architecture/), alasan di balik tiap keputusan ada di [docs/adr/](docs/adr/).
 
 ## Hasil
@@ -84,6 +84,17 @@ cocok gold.mart_direct_margin_daily: Postgres 9530 baris, BigQuery 9530 baris, 0
 
 Dicek 16 Des 2026 untuk 106 batch, semua kolom kecuali waktu load. Yang berubah, yang ketemu di jalan, dan biayanya:
 [docs/migration.md](docs/migration.md)
+
+### Optimasi: partition hemat 94% bytes, tapi menghapus 45% data
+
+| `fct_shipment` di BigQuery sandbox | Baris tersisa | Bytes dibaca (query 7 hari) | Ditagih |
+|---|---|---|---|
+| Tanpa partition | 21.742 | 521.808 | 10 MiB |
+| Partition per hari + cluster | 11.858 | 32.568 | 10 MiB |
+
+Sandbox menghapus partisi yang tanggalnya lebih dari 60 hari, tanpa error. Jadi partition dimatikan secara default, dan ada test
+yang menggagalkan build kalau baris hilang. Angka lengkap: [docs/bq-optimization.md](docs/bq-optimization.md) ·
+[ADR-0007](docs/adr/0007-no-partition-in-sandbox.md)
 
 ### CI: tiap push dites dari nol
 

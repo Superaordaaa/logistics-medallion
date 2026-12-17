@@ -64,18 +64,18 @@ dbt source freshness --profiles-dir . --target local
   kalau arsitektur berubah → update diagram di `docs/architecture/`
 - Commit kecil & deskriptif; satu fase = satu (atau beberapa) PR + git tag sesuai plan
 
-## Status saat ini (16 Des 2026)
-- Fase 0 jalan: stack sehat, DAG catchup 1–13 Des sukses, repo public `Superaordaaa/logistics-medallion`, CI GitHub hijau. Belum: tag `v0.0-setup`.
+## Status saat ini (17 Des 2026)
+- Fase 0 jalan: stack sehat, DAG catchup 1–13 Des sukses, repo public `Superaordaaa/logistics-medallion`, CI GitHub hijau. Tag `v0.0-setup`.
 - Fase 1 selesai, PR #1 sudah di-merge ke `main` (14 Des): backfill Sep–Nov, SCD2 `dim_customer_history` (ADR-0006),
   `dim_date`, mart point-in-time, `dbt build` 46/46, idempotency & incremental = full rebuild lolos, baseline di
   `docs/baseline.md`, dashboard Superset `direct-margin` via `python bi/bootstrap.py` (angka dicek = SQL langsung).
   Tag `v0.1-postgres-local`.
 - Fase 2 selesai, PR #2 di-merge 16 Des, tag `v0.2-finops`: guard, counter, proyeksi, DAG `bq_cost_monitor`,
   bot Telegram, dashboard `finops-bigquery`.
-- Fase 3 berjalan (branch `phase-3-bq-migration`): DAG bisa jalan ke dua target sekaligus (`DWH_TARGETS=local,bq`),
-  lalu `include/migration/reconcile.py` mencocokkan gold baris per baris.
-  Hasil 16 Des: 7 tabel gold identik, 46/46 di kedua target. Detail: `docs/migration.md`.
-  Belum: nyalakan `DWH_TARGETS=local,bq` di `.env` (setelah run 17 Des 06:00), tag `v0.3-bq-migration`.
+- Fase 3 selesai, tag `v0.3-bq-migration`: 7 tabel gold identik di Postgres & BigQuery (`docs/migration.md`).
+  Mode paralel `DWH_TARGETS=local,bq` aktif di laptop sejak 17 Des.
+- Fase 4 (branch `phase-4-bq-optimization`): partition diukur, mati secara default karena sandbox menghapus partisi > 60 hari
+  (ADR-0007, `docs/bq-optimization.md`). Jangan nyalakan `bq_partition` selama tanpa billing.
 - Reset DWH dev (mis. setelah generator berubah): drop & create schema bronze/silver/gold, backfill ulang, clear DAG run.
 - sqlfluff jalan di CI tapi masih 49 pelanggaran (belum blocking).
 - Fase 5–6 (Kafka, Spark, GCP): Audra mau ngerjain sendiri. Claude jelaskan konsep, kasih langkah kecil, review hasil;

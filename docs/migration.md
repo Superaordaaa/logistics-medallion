@@ -86,4 +86,4 @@ jadi 34 test ikut menambah tagihan. Sekali `dbt build` per hari berarti sekitar 
 - **Storage 10 GiB berlaku seumur hidup.** Total tabel sekarang 27 MiB.
 - **Rekonsiliasi menarik semua baris ke memori.** Cukup untuk puluhan ribu baris (36 detik); untuk jutaan, ganti ke agregat per hari.
 - **CI hanya menguji Postgres.** Key GCP sengaja tidak ditaruh di GitHub.
-- Semua task DAG paralel sudah dites satu per satu dengan `airflow tasks test`. Mode paralel di jadwal harian belum diaktifkan.
+- **Mode paralel aktif sejak 17 Des 2026.** Run pertamanya lewat scheduler (dipicu manual, batch 16 Des) hijau 12/12, 0 perbedaan.
