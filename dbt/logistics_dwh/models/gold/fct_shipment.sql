@@ -8,6 +8,16 @@
     materialized=var('fct_materialization', 'table' if target.type == 'bigquery' else 'incremental'),
     unique_key='shipment_id'
 ) }}
+{#
+  Partition & cluster khusus BigQuery, mati secara default: sandbox menghapus partisi yang tanggalnya > 60 hari,
+  jadi order lama hilang tanpa error (ADR-0007). Nyalakan hanya di project dengan billing.
+#}
+{% if target.type == 'bigquery' and var('bq_partition', false) %}
+{{ config(
+    partition_by={'field': 'order_date', 'data_type': 'date'},
+    cluster_by=['route_id', 'customer_id']
+) }}
+{% endif %}
 
 select
     s.shipment_id,

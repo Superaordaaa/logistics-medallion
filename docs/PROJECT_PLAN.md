@@ -73,16 +73,17 @@ Kode ada di `include/finops/`, cara setup di `docs/finops.md`.
 - [x] Pipeline jalan di target `bq`. Sandbox menolak MERGE, jadi `fct_shipment` otomatis `table` di BigQuery
 - [x] Script rekonsiliasi Postgres vs BigQuery (`include/migration/reconcile.py`): semua baris & kolom gold harus identik
 - [x] Rekonsiliasi jadi task di DAG (`DWH_TARGETS=local,bq`), tiap task lolos `airflow tasks test`
-- [ ] Nyalakan mode paralel di jadwal harian, run pertama hijau
+- [x] Mode paralel dinyalakan 17 Des, run pertama lewat scheduler (dipicu manual) hijau 12/12
 - [x] `docs/migration.md` + Pull Request
 
 **Selesai kalau:** rekonsiliasi 100% cocok → `v0.3-bq-migration`. (ADR-0002)
 
 ## Fase 4: Optimasi BigQuery (minggu 7)
-- [ ] Partition `fct_shipment` by `order_date`, cluster by `route_id`, `customer_id` (config khusus target `bq`)
-- [ ] Bytes scanned query dashboard sebelum vs sesudah (dari counter Fase 2)
-- [ ] Waktu `dbt build` Postgres vs BigQuery
-- [ ] Tabel hasil di README
+- [x] Partition `fct_shipment` by `order_date`, cluster by `route_id`, `customer_id`: opsional lewat var `bq_partition`,
+  mati secara default karena sandbox menghapus partisi > 60 hari (ADR-0007)
+- [x] Bytes scanned sebelum vs sesudah (`docs/bq-optimization.md`)
+- [x] Waktu `dbt build` Postgres vs BigQuery
+- [x] Tabel hasil di README
 
 **Selesai kalau:** angka before/after jelas → `v0.4-bq-optimized`.
 
