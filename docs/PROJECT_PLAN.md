@@ -94,7 +94,9 @@ Lihat `streaming/README.md` dan ADR-0005. Jalankan per profile compose biar RAM 
 **5a. Spark batch: telemetri GPS (minggu 8–9)**
 - [ ] Generator telemetri: ping GPS tiap truk per 1 menit, histori 3–6 bulan (± 50–100 juta baris, Parquet, partisi per tanggal)
 - [ ] Service `spark` (profile `spark`, image resmi `apache/spark`, local mode) + job PySpark dipanggil dari Airflow
-- [ ] Job `telemetry_daily`: jarak tempuh, jam jalan vs idle, kecepatan rata-rata/maks, deteksi stop > 30 menit per truk per hari
+- [x] Job `telemetry_daily`: jarak tempuh, jam jalan vs idle, kecepatan rata-rata/maks, deteksi stop > 30 menit per truk per hari
+  (`spark/telemetry_daily.py --check`: 5460 truk-hari, km & stop cocok semua, jam jalan ≤ 1 menit di 5419; output
+  Parquet per `dt` di `data/telemetry_daily/`, 942 KB untuk 182 hari, rerun 1 tanggal tidak menyentuh tanggal lain)
 - [ ] Output Parquet → load job ke `bronze.raw_truck_daily` → dbt gold `fct_truck_utilization` (join `fct_shipment`)
 - [ ] Hitung dulu ukuran telemetri sebelum load ke BigQuery: jatah storage sandbox 10 GiB itu seumur hidup
 - [ ] Benchmark & tulis hasil: Spark vs Postgres vs BigQuery untuk agregasi yang sama (waktu, bytes scanned)
