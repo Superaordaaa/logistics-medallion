@@ -24,9 +24,10 @@ KEYS = {
     "fct_shipment": ["shipment_id"],
     "mart_direct_margin_daily": ["order_date", "segment", "tier", "route_name"],
     "fct_truck_utilization": ["activity_date", "truck_id"],
+    "mart_truck_live_status": ["truck_id"],
 }
 IGNORED = {"_loaded_at"}  # waktu load memang beda di tiap target
-BRONZE = ["raw_customers", "raw_trucks", "raw_routes", "raw_shipments", "raw_truck_daily"]
+BRONZE = ["raw_customers", "raw_trucks", "raw_routes", "raw_shipments", "raw_truck_daily", "raw_truck_window_5m"]
 
 
 class ReconciliationError(RuntimeError):
