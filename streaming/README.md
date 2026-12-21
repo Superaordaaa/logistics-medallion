@@ -33,10 +33,13 @@ Spark Structured Streaming
 
 Nyalain:
 ```bash
-docker compose --profile streaming up -d    # Kafka
-docker compose --profile spark up -d        # Spark (ditambahkan di fase ini)
+docker compose --profile streaming up -d kafka   # Kafka 3.8 (KRaft, tanpa Zookeeper), heap 512 MB, ±300 MB RAM
+bash scripts/kafka_topics.sh                     # buat topic truck-events (3 partition, retensi 7 hari)
 ```
 Kafka dari host: `localhost:9092`, dari container lain: `kafka:19092`.
+Auto-create topic dimatikan: kirim ke topic yang belum dibuat → `UNKNOWN_TOPIC_OR_PARTITION`, bukan topic baru diam-diam.
+Key event = `truck_id`, jadi semua event satu truk masuk partition yang sama dan urutannya terjaga
+(30 truk tersebar 11 / 7 / 12 di 3 partition).
 
 Contoh event:
 ```json
