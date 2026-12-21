@@ -156,6 +156,20 @@ services:
     volumes:
       - kafka-data:/var/lib/kafka/data
 
+  # Producer event GPS (Fase 5b): docker compose --profile streaming run --rm producer python producer.py ...
+  producer:
+    build: ./streaming
+    image: logistics-medallion-producer:1
+    profiles: ["streaming"]
+    environment:
+      PYTHONPATH: /opt/include
+      KAFKA_BOOTSTRAP: kafka:19092
+    volumes:
+      - ./streaming:/opt/streaming:ro
+      - ./include:/opt/include:ro
+      - ./data:/opt/data
+    depends_on: [kafka]
+
 volumes:
   pg-data:
   kafka-data:
