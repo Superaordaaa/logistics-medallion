@@ -93,7 +93,8 @@ Lihat `streaming/README.md` dan ADR-0005. Jalankan per profile compose biar RAM 
 
 **5a. Spark batch: telemetri GPS (minggu 8–9)**
 - [ ] Generator telemetri: ping GPS tiap truk per 1 menit, histori 3–6 bulan (± 50–100 juta baris, Parquet, partisi per tanggal)
-- [ ] Service `spark` (profile `spark`, image resmi `apache/spark`, local mode) + job PySpark dipanggil dari Airflow
+- [x] Service `spark` (profile `spark`, image resmi `apache/spark`, local mode) + job PySpark dipanggil dari Airflow
+  (DAG `telemetry_daily` 05:00 WIB: generate telemetri → DockerOperator Spark `--check`, ADR-0008)
 - [x] Job `telemetry_daily`: jarak tempuh, jam jalan vs idle, kecepatan rata-rata/maks, deteksi stop > 30 menit per truk per hari
   (`spark/telemetry_daily.py --check`: 5460 truk-hari, km & stop cocok semua, jam jalan ≤ 1 menit di 5419; output
   Parquet per `dt` di `data/telemetry_daily/`, 942 KB untuk 182 hari, rerun 1 tanggal tidak menyentuh tanggal lain)

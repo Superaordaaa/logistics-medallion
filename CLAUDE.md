@@ -25,7 +25,7 @@ Repo ini dipamerin di GitHub + seri post LinkedIn, jadi kejelasan, dokumentasi, 
 
 ## Struktur
 ```
-dags/                     Airflow DAG (logistics_medallion, bq_cost_monitor)
+dags/                     Airflow DAG (logistics_medallion, bq_cost_monitor, telemetry_daily = Spark via DockerOperator)
 include/generator/        generator data, deterministik per tanggal, sengaja kotor, + perubahan customer (CUSTOMER_CHANGES)
 include/loader/           load CSV → bronze (DWH_TARGET=local: Postgres COPY, bq: BigQuery load job)
 include/finops/           bq_guard (dry-run), usage (counter + laporan Telegram), cost (hitungan murni, dites di CI), telegram (bot), mirror (ke Postgres)

@@ -69,6 +69,18 @@ services:
   airflow-scheduler:
     <<: *airflow-common
     command: scheduler
+    # Daftar volume ditulis ulang (merge YAML `<<` tidak menggabungkan list), plus socket Docker:
+    # DockerOperator (DAG telemetry_daily) menyalakan container Spark lewat daemon Docker host.
+    # Cuma scheduler yang dapat socket, karena dengan LocalExecutor hanya dia yang menjalankan task.
+    volumes:
+      - ./dags:/opt/airflow/dags
+      - ./include:/opt/airflow/include
+      - ./scripts:/opt/airflow/scripts
+      - ./dbt:/opt/airflow/dbt
+      - ./data:/opt/airflow/data
+      - ./logs:/opt/airflow/logs
+      - ./keys:/opt/airflow/keys:ro
+      - /var/run/docker.sock:/var/run/docker.sock
     restart: unless-stopped
     depends_on:
       airflow-init:
