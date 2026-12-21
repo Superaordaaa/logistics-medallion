@@ -49,7 +49,14 @@ jobs:
       - name: Load bronze (3 hari)
         run: python scripts/run_local_batch.py --start 2026-12-01 --end 2026-12-03
 
-      # Rantai telemetri Fase 5a: generator → Spark (local mode, Java sudah ada di runner) → bronze.raw_truck_daily.
+      # Spark 3.5 cuma mendukung Java 8/11/17. Java default runner lebih baru dan menolak Subject.getSubject
+      # ("getSubject is not supported"), jadi dikunci ke 17, sama dengan image apache/spark:3.5.3 di laptop.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      # Rantai telemetri Fase 5a: generator → Spark (local mode) → bronze.raw_truck_daily.
       # --check membandingkan hasil Spark dengan kunci jawaban generator, gagal = exit 1.
       - name: Telemetri (3 hari) → Spark telemetry_daily → bronze
         env:
