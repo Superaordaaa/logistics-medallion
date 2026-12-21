@@ -49,6 +49,17 @@ jobs:
       - name: Load bronze (3 hari)
         run: python scripts/run_local_batch.py --start 2026-12-01 --end 2026-12-03
 
+      # Rantai telemetri Fase 5a: generator → Spark (local mode, Java sudah ada di runner) → bronze.raw_truck_daily.
+      # --check membandingkan hasil Spark dengan kunci jawaban generator, gagal = exit 1.
+      - name: Telemetri (3 hari) → Spark telemetry_daily → bronze
+        env:
+          PYTHONPATH: include
+        run: |
+          pip install pyspark==3.5.3
+          python include/generator/telemetry.py --day 2026-12-01 --end 2026-12-03 --out data/telemetry
+          python spark/telemetry_daily.py --src data/telemetry --out data/telemetry_daily --check
+          python -m loader.load_telemetry 2026-12-01 2026-12-03 --target local --daily-dir data/telemetry_daily
+
       - name: dbt build (silver + gold + tests)
         run: dbt build --project-dir $DBT_DIR --profiles-dir $DBT_DIR --target local
 
