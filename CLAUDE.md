@@ -25,9 +25,9 @@ Repo ini dipamerin di GitHub + seri post LinkedIn, jadi kejelasan, dokumentasi, 
 
 ## Struktur
 ```
-dags/                     Airflow DAG (logistics_medallion, bq_cost_monitor)
+dags/                     Airflow DAG (logistics_medallion, bq_cost_monitor, telemetry_daily = Spark via DockerOperator)
 include/generator/        generator data, deterministik per tanggal, sengaja kotor, + perubahan customer (CUSTOMER_CHANGES)
-include/loader/           load CSV → bronze (DWH_TARGET=local: Postgres COPY, bq: BigQuery load job)
+include/loader/           load CSV → bronze (DWH_TARGET=local: Postgres COPY, bq: BigQuery load job); load_telemetry = Parquet Spark → raw_truck_daily
 include/finops/           bq_guard (dry-run), usage (counter + laporan Telegram), cost (hitungan murni, dites di CI), telegram (bot), mirror (ke Postgres)
 include/migration/        backfill bronze ke BigQuery, reconcile gold Postgres vs BigQuery
 dbt/logistics_dwh/        dbt project, profiles.yml punya target local & bq

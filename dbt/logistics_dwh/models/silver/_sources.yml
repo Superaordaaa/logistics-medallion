@@ -13,3 +13,5 @@ sources:
       - name: raw_trucks
       - name: raw_routes
       - name: raw_shipments
+      - name: raw_truck_daily
+        description: Ringkasan telemetri per truk per hari dari Spark telemetry_daily (Fase 5a). _batch_date = dt.

@@ -93,12 +93,26 @@ Lihat `streaming/README.md` dan ADR-0005. Jalankan per profile compose biar RAM 
 
 **5a. Spark batch: telemetri GPS (minggu 8–9)**
 - [ ] Generator telemetri: ping GPS tiap truk per 1 menit, histori 3–6 bulan (± 50–100 juta baris, Parquet, partisi per tanggal)
-- [ ] Service `spark` (profile `spark`, image resmi `apache/spark`, local mode) + job PySpark dipanggil dari Airflow
-- [ ] Job `telemetry_daily`: jarak tempuh, jam jalan vs idle, kecepatan rata-rata/maks, deteksi stop > 30 menit per truk per hari
-- [ ] Output Parquet → load job ke `bronze.raw_truck_daily` → dbt gold `fct_truck_utilization` (join `fct_shipment`)
-- [ ] Hitung dulu ukuran telemetri sebelum load ke BigQuery: jatah storage sandbox 10 GiB itu seumur hidup
-- [ ] Benchmark & tulis hasil: Spark vs Postgres vs BigQuery untuk agregasi yang sama (waktu, bytes scanned)
-- [ ] Tuning dasar: partition pruning, `repartition` vs `coalesce`, ukuran file output, broadcast join dim truk
+- [x] Service `spark` (profile `spark`, image resmi `apache/spark`, local mode) + job PySpark dipanggil dari Airflow
+  (DAG `telemetry_daily` 05:00 WIB: generate telemetri → DockerOperator Spark `--check`, ADR-0008)
+- [x] Job `telemetry_daily`: jarak tempuh, jam jalan vs idle, kecepatan rata-rata/maks, deteksi stop > 30 menit per truk per hari
+  (`spark/telemetry_daily.py --check`: 5460 truk-hari, km & stop cocok semua, jam jalan ≤ 1 menit di 5419; output
+  Parquet per `dt` di `data/telemetry_daily/`, 942 KB untuk 182 hari, rerun 1 tanggal tidak menyentuh tanggal lain)
+- [x] Output Parquet → load job ke `bronze.raw_truck_daily` → dbt gold `fct_truck_utilization` (join `fct_shipment` ditunda, lihat "Utang data" di bawah)
+  - [x] Bronze: `loader/load_telemetry.py` (teks + metadata, rentang tanggal = 1 load job), task per target di DAG `telemetry_daily`.
+    Backfill 18 Jun–20 Des: 5580 baris di Postgres & BigQuery
+  - [x] dbt silver `stg_truck_daily` (load terakhir per truk-hari) + gold `fct_truck_utilization` (telemetri + `dim_truck`).
+    Dibangun oleh `dbt build` DAG `logistics_medallion` 06:00, setelah `telemetry_daily` 05:00. Test `assert_truck_hours_valid`
+    menangkap idle negatif di 141 truk-hari → bug `trip_hours` di Spark diperbaiki, semua tanggal diproses ulang
+- [x] Hitung dulu ukuran telemetri sebelum load ke BigQuery: jatah storage sandbox 10 GiB itu seumur hidup
+  (ringkasan harian 186 hari = 1,07 MiB / ±2,1 MiB per tahun, taksiran 2 + panjang teks per STRING = angka BigQuery persis;
+  storage sebelum load 28,7 MiB = 0,28%. Ping mentah tidak dimuat)
+- [x] Benchmark & tulis hasil: Spark vs Postgres vs BigQuery untuk agregasi yang sama (waktu, bytes scanned)
+  (`docs/benchmark-telemetry.md`: 7,76 juta ping, SQL sama, hasil identik. Postgres 51,0 dtk, Spark local[4] 23,9 dtk,
+  BigQuery 3,2 dtk / 289 MiB. Dataset `bench` BigQuery dihapus setelahnya)
+- [x] Tuning dasar: partition pruning, `repartition` vs `coalesce`, ukuran file output, broadcast join dim truk
+  (`docs/benchmark-telemetry.md` bagian Tuning, `spark/tuning_telemetry.py`: pruning 27×, file kecil 29× lebih lambat dibaca,
+  broadcast 2,1×, `coalesce(1)` +8% lebih lambat dari `repartition("dt")` di `telemetry_daily`)
 
 **5b. Kafka + Spark Structured Streaming (minggu 10–12)**
 - [ ] Producer event GPS/status truk → topic `truck-events`
@@ -109,6 +123,12 @@ Lihat `streaming/README.md` dan ADR-0005. Jalankan per profile compose biar RAM 
 - [ ] Dampak ke counter FinOps (jumlah load job & bytes naik)
 
 **Selesai kalau:** batch telemetri + stream jalan end-to-end, benchmark tertulis → `v0.5-spark-streaming`.
+
+**Utang data (keputusan 21 Des 2026, disempurnakan sebelum `v1.0`):** generator telemetri dan shipment belum konsisten.
+Telemetri: 1 rute tetap per truk, maks 1 perjalanan/hari. Shipment: truk acak di semua rute (±7 shipment/truk/hari),
+jadi 491 truk-hari "diam" di telemetri tetap punya shipment. Sementara `fct_truck_utilization` cuma dari telemetri +
+`dim_truck`, tanpa join shipment per truk-hari. Rencana perbaikan: generator shipment hanya memberi truk yang rutenya sama
+dan sedang jalan hari itu (mengubah data Fase 1–4 → baseline, fingerprint, rekonsiliasi diulang).
 
 ## Fase 6: Full GCP serverless (minggu 13–16)
 Persiapan (masih gratis, sebelum daftar trial):

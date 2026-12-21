@@ -12,5 +12,6 @@ Status: `Accepted` / `Proposed` / `Superseded by ADR-xxxx`.
 | [0005](0005-spark-scope.md) | Spark hanya untuk telemetri besar & streaming | Proposed |
 | [0006](0006-scd2-from-bronze-history.md) | SCD2 customer dari riwayat bronze, bukan dbt snapshot | Accepted |
 | [0007](0007-no-partition-in-sandbox.md) | Partition BigQuery mati secara default selama di sandbox | Accepted |
+| [0008](0008-spark-via-docker-operator.md) | Airflow memanggil Spark lewat DockerOperator | Accepted |
 
 Template: salin file mana pun, ganti nomor & isi.

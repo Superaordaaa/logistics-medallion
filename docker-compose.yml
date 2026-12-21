@@ -3,6 +3,7 @@
 #   --profile streaming: + Kafka (phase 2)
 #   --profile bot      : + bot Telegram biaya BigQuery (Fase 2)
 #   --profile bi       : + Superset (dashboard Fase 1) di http://localhost:8088
+#   --profile spark    : + Spark local mode (Fase 5a), dipakai lewat `docker compose run`
 
 x-airflow-common: &airflow-common
   build: ./airflow
@@ -68,6 +69,18 @@ services:
   airflow-scheduler:
     <<: *airflow-common
     command: scheduler
+    # Daftar volume ditulis ulang (merge YAML `<<` tidak menggabungkan list), plus socket Docker:
+    # DockerOperator (DAG telemetry_daily) menyalakan container Spark lewat daemon Docker host.
+    # Cuma scheduler yang dapat socket, karena dengan LocalExecutor hanya dia yang menjalankan task.
+    volumes:
+      - ./dags:/opt/airflow/dags
+      - ./include:/opt/airflow/include
+      - ./scripts:/opt/airflow/scripts
+      - ./dbt:/opt/airflow/dbt
+      - ./data:/opt/airflow/data
+      - ./logs:/opt/airflow/logs
+      - ./keys:/opt/airflow/keys:ro
+      - /var/run/docker.sock:/var/run/docker.sock
     restart: unless-stopped
     depends_on:
       airflow-init:
@@ -79,6 +92,19 @@ services:
     profiles: ["bot"]
     command: python -m finops.telegram
     restart: unless-stopped
+
+  # ---------- Spark (Fase 5a) ----------
+  # Local mode, tanpa cluster. Jalankan job:
+  #   docker compose --profile spark run --rm spark spark-submit /opt/spark-jobs/<job>.py
+  spark:
+    image: apache/spark:3.5.3-python3
+    profiles: ["spark"]
+    environment:
+      PYTHONPATH: /opt/include
+    volumes:
+      - ./data:/opt/data
+      - ./spark:/opt/spark-jobs:ro
+      - ./include:/opt/include:ro
 
   # ---------- BI (Fase 1) ----------
   superset:

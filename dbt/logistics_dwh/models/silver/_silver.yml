@@ -41,3 +41,13 @@ models:
     columns:
       - name: route_id
         tests: [unique, not_null]
+
+  - name: stg_truck_daily
+    description: Ringkasan telemetri per truk per hari, load terakhir per (dt, truck_id).
+    columns:
+      - name: activity_date
+        tests: [not_null]
+      - name: truck_id
+        tests:
+          - not_null
+          - relationships: {to: ref('stg_trucks'), field: truck_id}
