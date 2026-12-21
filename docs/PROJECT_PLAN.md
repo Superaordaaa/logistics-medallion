@@ -102,6 +102,8 @@ Lihat `streaming/README.md` dan ADR-0005. Jalankan per profile compose biar RAM 
 - [ ] Hitung dulu ukuran telemetri sebelum load ke BigQuery: jatah storage sandbox 10 GiB itu seumur hidup
 - [ ] Benchmark & tulis hasil: Spark vs Postgres vs BigQuery untuk agregasi yang sama (waktu, bytes scanned)
 - [ ] Tuning dasar: partition pruning, `repartition` vs `coalesce`, ukuran file output, broadcast join dim truk
+  (demo awal `spark/demo_repartition.py`, 7 hari: tanpa apa-apa + AQE mati = 204 file / 1,2 MB, `repartition("dt")` = 7 file / 40 KB.
+  `telemetry_daily` pindah ke `coalesce(1)`; run penuh 568 dtk vs 477 dtk sebelumnya, belum diulang, jadi belum tahu ini noise atau bukan)
 
 **5b. Kafka + Spark Structured Streaming (minggu 10–12)**
 - [ ] Producer event GPS/status truk → topic `truck-events`
