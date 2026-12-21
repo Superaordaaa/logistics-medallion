@@ -119,7 +119,10 @@ Lihat `streaming/README.md` dan ADR-0005. Jalankan per profile compose biar RAM 
   (`streaming/producer.py` + `include/streaming/events.py`: ping bersih 5a diputar dipercepat, ±0,7% telat 1–5 mnt,
   ±0,3% telat 11–20 mnt, ±0,3% dobel; kunci jawaban di `data/streaming/answer_key/`. Key `truck_id`, partitioner murmur2
   supaya sama dengan client Java. Uji 21 Des 05–07: 21.647 event terkirim semua. Event status truk belum, cuma GPS_PING)
-- [ ] Spark Structured Streaming: baca Kafka, parsing JSON + schema, watermark 10 menit, window 5 menit per truk
+- [x] Spark Structured Streaming: baca Kafka, parsing JSON + schema, watermark 10 menit, window 5 menit per truk
+  (`spark/stream_truck_events.py` + `spark/check_stream.py`. availableNow, 1000 pesan/batch, 21 Des 05–07: 630 window ditulis,
+  0 kurang/lebih dari kunci jawaban, 143 event telat sedikit masuk semua, 47 dobel tidak terhitung. Dari 47 event telat banyak
+  di window yang sudah ditulis, 11 dibuang watermark dan 36 lolos: watermark baru naik di akhir batch, dan 1 batch ±5,5 mnt simulasi)
 - [ ] Sink micro-batch Parquet (`trigger(processingTime='5 minutes')`) + checkpoint → landing → load job ke `bronze.raw_truck_events`
 - [ ] Model gold: posisi terakhir truk, alert truk berhenti lama, SLA keterlambatan
 - [ ] Uji exactly-once sederhana: matikan job di tengah, nyalakan lagi dari checkpoint, data nggak dobel

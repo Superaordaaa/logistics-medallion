@@ -41,6 +41,23 @@ Auto-create topic dimatikan: kirim ke topic yang belum dibuat → `UNKNOWN_TOPIC
 Key event = `truck_id`, jadi semua event satu truk masuk partition yang sama dan urutannya terjaga
 (30 truk tersebar 11 / 7 / 12 di 3 partition).
 
+Jalankan (dari root repo, Git Bash pakai `MSYS_NO_PATHCONV=1`):
+```bash
+# 1. kirim event: 21 Des 05:00–07:00, 60× lebih cepat (--speed 0 = secepatnya)
+docker compose --profile streaming run --rm producer python producer.py --day 2026-12-21 --start 05:00 --end 07:00 --speed 60
+# 2. stream → Parquet 5 menit per truk (availableNow = proses yang ada lalu berhenti; tanpa itu jalan terus tiap --trigger)
+docker compose --profile spark run --rm spark /opt/spark/bin/spark-submit --master "local[4]" --driver-memory 2g \
+  --packages org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.3 --conf spark.jars.ivy=/opt/data/.ivy2 \
+  /opt/spark-jobs/stream_truck_events.py --available-now --max-offsets 1000
+# 3. cocokkan dengan kunci jawaban producer
+docker compose --profile spark run --rm spark /opt/spark/bin/spark-submit /opt/spark-jobs/check_stream.py --day 2026-12-21
+```
+Timestamp pesan Kafka = jam simulasi saat dikirim, jadi `late_secs` = timestamp Kafka − `event_ts`.
+Retensi topic 7 hari dihitung dari timestamp itu: memutar hari yang sudah lewat 7 hari → event langsung dihapus Kafka.
+
+Watermark cuma menjamin satu arah: telat < 10 menit pasti dihitung. Yang lebih telat boleh dibuang, tapi watermark baru
+naik di akhir micro-batch, jadi toleransi efektifnya ±10 menit + panjang satu batch (uji pertama: 11 dari 47 dibuang).
+
 Contoh event:
 ```json
 {"event_id": "...", "shipment_id": "SHP202612100012", "truck_id": "T007",

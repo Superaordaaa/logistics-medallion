@@ -13,6 +13,7 @@ dibuat jadwal (event_id sama) tetap terkirim dua kali, itu yang harus dibereskan
 from __future__ import annotations
 
 import argparse
+import calendar
 import datetime as dt
 import json
 import os
@@ -35,6 +36,8 @@ day = dt.date.fromisoformat(a.day)
 schedule, stats = build_schedule(day, dt.time.fromisoformat(a.start), dt.time.fromisoformat(a.end))
 key_path = Path("/opt/data/streaming/answer_key") / f"{a.day}_{a.start.replace(':', '')}-{a.end.replace(':', '')}.json"
 key_path.parent.mkdir(parents=True, exist_ok=True)
+# data/streaming dipakai bersama: producer (root) menulis kunci jawaban, Spark (uid 185) menulis output & checkpoint
+key_path.parent.parent.chmod(0o777)
 key_path.write_text(json.dumps({**stats.as_dict(), "day": a.day, "start": a.start, "end": a.end,
                                 "late_big_ids": stats.late_big_ids}, indent=1))
 print(f"jadwal: {stats.as_dict()} | kunci jawaban: {key_path}", flush=True)
@@ -63,7 +66,11 @@ for i, (send_at, ev) in enumerate(schedule, 1):
         wait = (send_at - sim_start).total_seconds() / a.speed - (time.time() - wall_start)
         if wait > 0:
             time.sleep(wait)
-    producer.produce(a.topic, key=ev["truck_id"], value=json.dumps(ev), on_delivery=on_delivery)
+    # Timestamp pesan Kafka = jam SIMULASI saat event dikirim (bukan jam laptop), supaya
+    # telat = timestamp Kafka − event_ts bisa dihitung konsumen. Retensi 7 hari dihitung dari timestamp ini:
+    # putar ulang hari yang sudah > 7 hari lalu → event langsung dihapus Kafka.
+    ts_ms = calendar.timegm(send_at.timetuple()) * 1000
+    producer.produce(a.topic, key=ev["truck_id"], value=json.dumps(ev), timestamp=ts_ms, on_delivery=on_delivery)
     producer.poll(0)
     if i % 10_000 == 0:
         print(f"  {i}/{len(schedule)} terkirim, jam simulasi {send_at:%H:%M:%S}", flush=True)
