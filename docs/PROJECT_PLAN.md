@@ -99,7 +99,12 @@ Lihat `streaming/README.md` dan ADR-0005. Jalankan per profile compose biar RAM 
   (`spark/telemetry_daily.py --check`: 5460 truk-hari, km & stop cocok semua, jam jalan ≤ 1 menit di 5419; output
   Parquet per `dt` di `data/telemetry_daily/`, 942 KB untuk 182 hari, rerun 1 tanggal tidak menyentuh tanggal lain)
 - [ ] Output Parquet → load job ke `bronze.raw_truck_daily` → dbt gold `fct_truck_utilization` (join `fct_shipment`)
-- [ ] Hitung dulu ukuran telemetri sebelum load ke BigQuery: jatah storage sandbox 10 GiB itu seumur hidup
+  - [x] Bronze: `loader/load_telemetry.py` (teks + metadata, rentang tanggal = 1 load job), task per target di DAG `telemetry_daily`.
+    Backfill 18 Jun–20 Des: 5580 baris di Postgres & BigQuery
+  - [ ] dbt silver + gold `fct_truck_utilization`
+- [x] Hitung dulu ukuran telemetri sebelum load ke BigQuery: jatah storage sandbox 10 GiB itu seumur hidup
+  (ringkasan harian 186 hari = 1,07 MiB / ±2,1 MiB per tahun, taksiran 2 + panjang teks per STRING = angka BigQuery persis;
+  storage sebelum load 28,7 MiB = 0,28%. Ping mentah tidak dimuat)
 - [ ] Benchmark & tulis hasil: Spark vs Postgres vs BigQuery untuk agregasi yang sama (waktu, bytes scanned)
 - [ ] Tuning dasar: partition pruning, `repartition` vs `coalesce`, ukuran file output, broadcast join dim truk
   (demo awal `spark/demo_repartition.py`, 7 hari: tanpa apa-apa + AQE mati = 204 file / 1,2 MB, `repartition("dt")` = 7 file / 40 KB.

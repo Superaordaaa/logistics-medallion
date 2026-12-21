@@ -1,4 +1,5 @@
-"""Telemetri GPS harian (Fase 5a): generate ping satu hari -> Spark telemetry_daily (+ cek kunci jawaban).
+"""Telemetri GPS harian (Fase 5a): generate ping satu hari -> Spark telemetry_daily (+ cek kunci jawaban)
+-> bronze.raw_truck_daily di tiap target DWH_TARGETS (sama seperti DAG logistics_medallion).
 
 Spark tidak dipasang di image Airflow. DockerOperator menyalakan container apache/spark lewat daemon Docker
 host, persis seperti `docker compose --profile spark run`, lalu container dibuang setelah selesai.
@@ -16,8 +17,10 @@ from airflow.providers.docker.operators.docker import DockerOperator
 from docker.types import Mount
 
 from generator.telemetry import write_day
+from loader.load_telemetry import load_truck_daily
 
 HOST_DIR = os.getenv("HOST_PROJECT_DIR", "")
+TARGETS = [t.strip() for t in (os.getenv("DWH_TARGETS") or os.getenv("DWH_TARGET", "local")).split(",")]
 SPARK_IMAGE = "apache/spark:3.5.3-python3"   # sama dengan service `spark` di docker-compose.yml
 # Tanggal WIB awal interval, sama seperti DAG logistics_medallion: run 05:00 WIB memproses hari kemarin
 BATCH_DATE = "{{ data_interval_start.in_timezone('Asia/Jakarta').strftime('%Y-%m-%d') }}"
@@ -71,4 +74,11 @@ with DAG(
         auto_remove="success",      # container gagal dibiarkan untuk dilihat lognya (`docker logs`)
     )
 
-    generate >> spark_daily
+    generate >> spark_daily >> [
+        PythonOperator(
+            task_id=f"bronze_truck_daily_{target}",
+            python_callable=load_truck_daily,
+            op_kwargs={"start": BATCH_DATE, "target": target},
+        )
+        for target in TARGETS
+    ]
