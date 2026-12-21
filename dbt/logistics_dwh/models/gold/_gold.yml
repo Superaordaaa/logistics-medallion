@@ -51,5 +51,22 @@ models:
       - name: route_id
         tests: [unique, not_null]
 
+  - name: fct_truck_utilization
+    description: >
+      Utilisasi truk per hari dari telemetri GPS. Grain 1 baris per truk per hari
+      (test assert_one_row_per_truck_day). Belum di-join ke shipment per truk, lihat komentar di model.
+    columns:
+      - name: activity_date
+        tests: [not_null]
+      - name: truck_id
+        tests:
+          - not_null
+          - relationships: {to: ref('dim_truck'), field: truck_id}
+      - name: truck_type
+        tests: [not_null]
+      - name: is_active_day
+        tests:
+          - accepted_values: {values: [0, 1], quote: false}
+
   - name: mart_direct_margin_daily
     description: Margin harian per segment, tier, dan rute — sumber dashboard.

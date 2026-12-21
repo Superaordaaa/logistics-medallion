@@ -59,8 +59,11 @@ def moving_per_day(flagged):
             .withColumn("moving_secs", moving_secs)
             .groupBy("dt", "truck_id")
             .agg((F.sum("moving_secs") / 3600).alias("moving_hours_found"),
-                 ((F.unix_timestamp(F.max(F.when(F.col("ignition_on"), F.col("event_ts"))))
-                   - F.unix_timestamp(F.min(F.when(F.col("ignition_on"), F.col("event_ts")))) + 10) / 3600)
+                 # Perjalanan = ping jalan pertama s.d. AKHIR jatah waktu ping jalan terakhir. Kalau cuma s.d.
+                 # ping terakhir + 10 detik, jeda sinyal saat tiba (jatahnya bisa menit-an) membuat
+                 # jam jalan > jam perjalanan dan idle negatif (ketahuan oleh test dbt assert_truck_hours_valid).
+                 ((F.max(F.when(F.col("ignition_on"), F.unix_timestamp("event_ts") + F.col("moving_secs")))
+                   - F.min(F.when(F.col("ignition_on"), F.unix_timestamp("event_ts")))) / 3600)
                  .alias("trip_hours"),
                  F.max("speed_kmh").alias("max_speed_kmh")))
 

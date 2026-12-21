@@ -21,4 +21,8 @@ union all
 select 'dim_date', count(*),
        md5(string_agg(d::text, ',' order by d::text))
 from gold.dim_date d
+union all
+select 'fct_truck_utilization', count(*),
+       md5(string_agg(u::text, ',' order by u::text))
+from gold.fct_truck_utilization u
 order by tbl;  -- union all tanpa order by = urutan acak, bikin diff di CI flaky
