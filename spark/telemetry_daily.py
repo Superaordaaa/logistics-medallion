@@ -187,10 +187,10 @@ def main():
 
     passed = check_against_truth(daily, truth) if a.check else True
 
-    # 1 file per tanggal. coalesce(1), bukan repartition("dt"): output cuma 30 baris/hari, jadi shuffle tidak perlu.
-    # Yang jadi 1 task cuma tahap terakhir (setelah join); window yang berat ada sebelum shuffle, tetap paralel.
-    # Kalau output per hari sudah ratusan MB: ganti ke repartition("dt") (+ salt kalau satu tanggal kegedean).
-    to_output(daily).coalesce(1).write.mode("overwrite").partitionBy("dt").parquet(a.out)
+    # 1 file per tanggal. repartition("dt"), bukan coalesce(1): coalesce membuat tahap setelah shuffle terakhir
+    # (join antar 3 agregasi) jalan di 1 task, dan terukur 8% lebih lambat (docs/benchmark-telemetry.md, Tuning).
+    # Shuffle 30 baris/hari jauh lebih murah. Kalau satu tanggal sudah ratusan MB: tambah salt atau maxRecordsPerFile.
+    to_output(daily).repartition("dt").write.mode("overwrite").partitionBy("dt").parquet(a.out)
     print(f"Tulis {rows} baris ke {a.out} dalam {time.time() - t0:.0f} detik")
     spark.stop()
     if not passed:
