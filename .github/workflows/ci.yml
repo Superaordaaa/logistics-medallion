@@ -50,7 +50,7 @@ jobs:
         run: python scripts/run_local_batch.py --start 2026-12-01 --end 2026-12-03
 
       # Spark 3.5 cuma mendukung Java 8/11/17. Java default runner lebih baru dan menolak Subject.getSubject
-      # ("getSubject is not supported"), jadi dikunci ke 17, sama dengan image apache/spark:3.5.3 di laptop.
+      # ("getSubject is not supported"), jadi dikunci ke 17 (image apache/spark:3.5.3 di laptop pakai Java 11).
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
