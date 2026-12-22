@@ -9,6 +9,7 @@ dengan budget **Rp0**.
 > Semua data **fiktif**, dibuat oleh generator di repo ini.
 
 ![Dashboard Direct Margin di Superset](docs/img/superset_direct_margin.png)
+*Screenshot 14 Des 2026, dari generator shipment lama (±200 shipment/hari). Sejak 22 Des shipment mengikuti GPS truk, ±29/hari.*
 
 **Stack:** Python · Airflow 2.10 · dbt 1.9 · Postgres 16 · BigQuery (sandbox) · Superset 4.1 · Docker Compose · GitHub Actions
 
@@ -43,11 +44,13 @@ Diagram lengkap per fase ada di [docs/architecture/](docs/architecture/), alasan
 ![Lineage model dbt](docs/img/dbt_lineage.png)
 
 - **SCD2 customer** dibangun dari riwayat bronze, dan mart memakai segment/tier yang berlaku saat order ([ADR-0006](docs/adr/0006-scd2-from-bronze-history.md)).
-- Bronze 84.026 baris shipment → silver 21.202 baris, karena tiap shipment dikirim ulang dengan status terbaru ([baseline](docs/baseline.md), 14 Des 2026).
+- Bronze 12.927 baris shipment → silver 3.317 baris, karena tiap shipment dikirim ulang dengan status terbaru (1 Sep–21 Des 2026).
+- Shipment mengikuti GPS: cuma ada di perjalanan berangkat truk itu, muatan ≤ kapasitas, biaya perjalanan dibagi per porsi berat. Arah pulang jalan kosong, jadi `empty_km` = 50% km.
 
 ### Kinerja per rute
 
 ![Tabel kinerja per rute](docs/img/superset_rute.png)
+*Screenshot 14 Des 2026, dari generator shipment lama (±200 shipment/hari). Sejak 22 Des shipment mengikuti GPS truk, ±29/hari.*
 
 Margin %, late rate, dan rata-rata transit dihitung `SUM(...)/SUM(...)`, bukan rata-rata dari rasio per baris
 (yang hasilnya salah begitu di-group per segment atau rute). Mart hanya menghitung shipment `DELIVERED`, jadi 1–2 hari terakhir di

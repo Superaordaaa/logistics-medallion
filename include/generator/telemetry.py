@@ -17,9 +17,11 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import random
+from functools import lru_cache
 from pathlib import Path
+from typing import NamedTuple
 
-from generator.generate_data import ROUTES
+from generator.fleet import ROUTES
 
 PING_SECONDS = 10
 PINGS_PER_DAY = 24 * 3600 // PING_SECONDS
@@ -180,6 +182,28 @@ def generate_pings(truck_id: str, day: dt.date) -> list[dict]:
     if day < EPOCH:
         raise ValueError(f"tanggal sebelum {EPOCH} tidak didukung")
     return _clean_day(truck_id, day)[0]
+
+
+class Trip(NamedTuple):
+    route_id: str
+    outbound: bool          # True = asal → tujuan sesuai ROUTES; False = pulang (dari tujuan ke asal)
+    depart_at: dt.datetime  # ping jalan pertama
+    arrive_at: dt.datetime  # ping jalan terakhir
+    km: float
+
+
+@lru_cache(maxsize=None)
+def trip_window(truck_id: str, day: dt.date) -> Trip | None:
+    """Perjalanan truk hari itu menurut telemetri, atau None kalau truk libur.
+
+    Dibaca dari ping bersih, jadi generator shipment memakai jam berangkat & sampai yang sama persis dengan GPS.
+    """
+    if not has_trip(truck_id, day):
+        return None
+    moving = [x["event_ts"] for x in generate_pings(truck_id, day) if x["ignition_on"]]
+    _, trips = day_start(truck_id, day)
+    route = ROUTES[(int(truck_id[1:]) - 1) % len(ROUTES)]
+    return Trip(route[0], trips % 2 == 0, moving[0], moving[-1], float(route[3]))
 
 
 def write_day(day: dt.date, out_dir: str) -> Path:
