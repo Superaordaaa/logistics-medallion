@@ -64,8 +64,9 @@ models:
 
   - name: fct_truck_utilization
     description: >
-      Utilisasi truk per hari dari telemetri GPS. Grain 1 baris per truk per hari
-      (test assert_one_row_per_truck_day). Belum di-join ke shipment per truk, lihat komentar di model.
+      Utilisasi truk per hari dari telemetri GPS + muatan dari fct_shipment (tanggal pickup = tanggal perjalanan).
+      Grain 1 baris per truk per hari (test assert_one_row_per_truck_day). Muatan cocok dengan GPS dicek
+      assert_shipments_match_telemetry.
     columns:
       - name: activity_date
         tests: [not_null]
@@ -78,6 +79,14 @@ models:
       - name: is_active_day
         tests:
           - accepted_values: {values: [0, 1], quote: false}
+      - name: shipments
+        tests: [not_null]
+      - name: load_factor
+        description: Berat muatan / kapasitas truk. 0 di hari libur dan di arah pulang.
+        tests: [not_null]
+      - name: empty_km
+        description: Km yang ditempuh tanpa muatan (arah pulang).
+        tests: [not_null]
 
   - name: mart_direct_margin_daily
     description: Margin harian per segment, tier, dan rute — sumber dashboard.

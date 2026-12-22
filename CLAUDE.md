@@ -64,7 +64,7 @@ dbt source freshness --profiles-dir . --target local
   kalau arsitektur berubah → update diagram di `docs/architecture/`
 - Commit kecil & deskriptif; satu fase = satu (atau beberapa) PR + git tag sesuai plan
 
-## Status saat ini (17 Des 2026)
+## Status saat ini (22 Des 2026)
 - Fase 0 jalan: stack sehat, DAG catchup 1–13 Des sukses, repo public `Superaordaaa/logistics-medallion`, CI GitHub hijau. Tag `v0.0-setup`.
 - Fase 1 selesai, PR #1 sudah di-merge ke `main` (14 Des): backfill Sep–Nov, SCD2 `dim_customer_history` (ADR-0006),
   `dim_date`, mart point-in-time, `dbt build` 46/46, idempotency & incremental = full rebuild lolos, baseline di
@@ -78,6 +78,11 @@ dbt source freshness --profiles-dir . --target local
   (ADR-0007, `docs/bq-optimization.md`). Jangan nyalakan `bq_partition` selama tanpa billing.
 - Reset DWH dev (mis. setelah generator berubah): drop & create schema bronze/silver/gold, backfill ulang, clear DAG run.
 - sqlfluff jalan di CI tapi masih 49 pelanggaran (belum blocking).
-- Fase 5–6 (Kafka, Spark, GCP): Audra mau ngerjain sendiri. Claude jelaskan konsep, kasih langkah kecil, review hasil;
-  jangan tulis & jalankan sendiri kecuali diminta.
+- Fase 5 selesai, tag `v0.5-spark-streaming` (PR #6 Spark batch, PR #7 Kafka + Structured Streaming).
+- Generator shipment mengikuti telemetri sejak 22 Des (branch `fix-generator-consistency`): shipment hanya di perjalanan
+  berangkat truk itu, ±29/hari. Telemetri tidak berubah. Jangan acak lagi truk/rute shipment.
+- Pola kerja sejak Fase 5b: Claude yang ngetik & menjalankan, jelaskan tiap langkah (apa, kenapa, cara cek),
+  lalu kasih 1 pertanyaan pemahaman.
+- dbt di laptop: setelah edit `.yml`, pakai `--no-partial-parse`. Partial parse pernah diam-diam melewatkan 15 test gold
+  (57 vs 72 node).
 - Gaya bahasa dokumen: Bahasa Indonesia santai-profesional; identifier & kode dalam bahasa Inggris.

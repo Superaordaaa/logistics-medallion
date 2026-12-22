@@ -1,5 +1,10 @@
 # Baseline Fase 1 (Postgres lokal)
 
+> **Catatan 22 Des 2026:** angka shipment di bawah berasal dari generator lama (truk & rute acak, ±200 shipment/hari).
+> Sejak generator shipment mengikuti telemetri (lihat "Utang data" di `PROJECT_PLAN.md`), volumenya ±29 shipment/hari:
+> bronze `raw_shipments` 12.927 baris → silver/gold 3.317 shipment (1 Sep–21 Des). Waktu proses di bawah tetap jadi
+> patokan untuk volume lama.
+
 Diukur 14 Des 2026 di laptop (Windows 11 + Docker Desktop/WSL2, RAM 16 GB), target dbt `local`, Postgres 16.
 
 Data: backfill 1 Sep – 30 Nov 2026 (logika `run_local_batch`) + catchup DAG 1–13 Des 2026 (13 run Airflow, semua sukses),

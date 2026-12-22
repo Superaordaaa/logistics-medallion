@@ -43,7 +43,8 @@ Diagram lengkap per fase ada di [docs/architecture/](docs/architecture/), alasan
 ![Lineage model dbt](docs/img/dbt_lineage.png)
 
 - **SCD2 customer** dibangun dari riwayat bronze, dan mart memakai segment/tier yang berlaku saat order ([ADR-0006](docs/adr/0006-scd2-from-bronze-history.md)).
-- Bronze 84.026 baris shipment → silver 21.202 baris, karena tiap shipment dikirim ulang dengan status terbaru ([baseline](docs/baseline.md), 14 Des 2026).
+- Bronze 12.927 baris shipment → silver 3.317 baris, karena tiap shipment dikirim ulang dengan status terbaru (1 Sep–21 Des 2026).
+- Shipment mengikuti GPS: cuma ada di perjalanan berangkat truk itu, muatan ≤ kapasitas, biaya perjalanan dibagi per porsi berat. Arah pulang jalan kosong, jadi `empty_km` = 50% km.
 
 ### Kinerja per rute
 

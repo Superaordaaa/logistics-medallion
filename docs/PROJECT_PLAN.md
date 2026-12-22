@@ -129,7 +129,9 @@ Lihat `streaming/README.md` dan ADR-0005. Jalankan per profile compose biar RAM 
 - [ ] Model gold: posisi terakhir truk, alert truk berhenti lama, SLA keterlambatan
   - [x] `mart_truck_live_status`: posisi terakhir + MOVING / STOPPED / STOPPED_LONG (≥ 30 mnt) / PARKED. Dicek ke generator
     (T006 sampai Merak 05:28:50 → STOPPED_LONG 75 mnt). Belum bisa membedakan istirahat vs sudah sampai (utang data)
-  - [ ] SLA keterlambatan: butuh shipment per truk yang konsisten (utang data)
+  - [ ] SLA keterlambatan: shipment sudah konsisten dengan GPS (22 Des), tapi truk telemetri rata-rata 60 km/jam
+    sehingga cuma 2 dari 3.176 shipment DELIVERED yang > 1,3 × `base_hours`. Perlu diputuskan dulu: target waktu yang
+    lebih ketat, atau telemetri yang lebih lambat (yang terakhir mengubah hasil Fase 5a)
 - [x] Uji exactly-once sederhana: matikan job di tengah, nyalakan lagi dari checkpoint, data nggak dobel
   (22 Des: `docker kill` tepat saat `offsets/8` ada tapi `commits/8` belum → 4 file yatim di folder, tidak tercatat di log.
   Restart mengulang batch 8 dengan offset sama. Tanpa sengaja juga 2 job di 1 checkpoint: Spark menolak satu dengan
@@ -142,11 +144,14 @@ Lihat `streaming/README.md` dan ADR-0005. Jalankan per profile compose biar RAM 
 
 **Selesai kalau:** batch telemetri + stream jalan end-to-end, benchmark tertulis → `v0.5-spark-streaming`.
 
-**Utang data (keputusan 21 Des 2026, disempurnakan sebelum `v1.0`):** generator telemetri dan shipment belum konsisten.
-Telemetri: 1 rute tetap per truk, maks 1 perjalanan/hari. Shipment: truk acak di semua rute (±7 shipment/truk/hari),
-jadi 491 truk-hari "diam" di telemetri tetap punya shipment. Sementara `fct_truck_utilization` cuma dari telemetri +
-`dim_truck`, tanpa join shipment per truk-hari. Rencana perbaikan: generator shipment hanya memberi truk yang rutenya sama
-dan sedang jalan hari itu (mengubah data Fase 1–4 → baseline, fingerprint, rekonsiliasi diulang).
+**Utang data (keputusan 21 Des 2026) → lunas 22 Des 2026** (branch `fix-generator-consistency`): generator shipment
+sekarang mengikuti telemetri. Shipment hanya ada di perjalanan arah berangkat truk itu (rute & jam angkut/sampai = GPS),
+total berat ≤ kapasitas, biaya perjalanan dibagi per porsi berat, arah pulang jalan kosong. Telemetri tidak berubah
+(Parquet hasil generate ulang identik dengan yang lama). Cek Sep–21 Des: 0 shipment di truk libur (dulu 491 truk-hari),
+0 beda rute/jam, 0 lewat kapasitas. Volume turun dari ±200 ke ±29 shipment/hari (keputusan Audra: opsi A, pulang kosong).
+`fct_truck_utilization` sekarang punya `shipments`, `load_kg`, `load_factor`, `empty_km`, `revenue`, `direct_margin`
+(test `assert_shipments_match_telemetry`). Bronze `raw_shipments` di-reset & di-backfill ulang di kedua target;
+reconcile 9 tabel 0 beda; fingerprint sama setelah re-run batch dan setelah full-refresh.
 
 ## Fase 6: Full GCP serverless (minggu 13–16)
 Persiapan (masih gratis, sebelum daftar trial):
