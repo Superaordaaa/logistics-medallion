@@ -164,6 +164,8 @@ Dashboard dibuat lewat REST API dan aman dijalankan ulang, jadi bisa dibikin ula
 <details>
 <summary><b>Perintah lain: backfill, dbt manual, unit test</b></summary>
 
+Re-run, backfill, dan rollback lengkap dengan jebakannya: [docs/runbook.md](docs/runbook.md)
+
 ```bash
 # unit test
 pip install -r requirements-dev.txt && pytest -q

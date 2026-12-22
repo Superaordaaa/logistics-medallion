@@ -223,7 +223,9 @@ Sisa:
 - [ ] Silver incremental by `_batch_date` (biar nggak scan bronze penuh, lihat ADR-0001)
   (22 Des: **diukur, ditunda.** Filter tidak mengurangi bytes BigQuery maupun buffer Postgres selama bronze tidak
   dipartisi; angka & syarat di ADR-0001. Dikerjakan setelah ada billing + partition)
-- [ ] Prosedur backfill terdokumentasi (`docs/runbook.md`): backfill, re-run, rollback
+- [x] Prosedur backfill terdokumentasi (`docs/runbook.md`): backfill, re-run, rollback
+  (22 Des: dari kejadian nyata: jebakan trigger manual vs logical date, reset bronze saat generator berubah,
+  rerun batch lama tanpa full-refresh, rollback mode paralel, pemulihan checkpoint streaming)
 - [ ] `dbt docs generate` → publish ke GitHub Pages (lineage graph)
 
 - [ ] Update `docs/architecture/` (status, diagram final) + isi bagian Retrospective
