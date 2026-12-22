@@ -192,7 +192,7 @@ Sudah terbukti (CI GitHub hijau sejak 14 Des, kecuali yang ditandai):
 - [x] GitHub Actions CI: unit test, dbt build + test, freshness, incremental run
 - [x] Unit test generator & loader (`pytest`, 9 test)
 - [x] Idempotency check: re-run batch yang sama → fingerprint gold identik (lokal + CI)
-- [x] Incremental = full rebuild (baru lokal via `--full-refresh`; belum jadi step CI)
+- [x] Incremental = full rebuild (lokal via `--full-refresh`; step CI sejak 22 Des, lihat Sisa)
 - [x] `dbt source freshness` di bronze (lokal + CI)
 - [x] ADR 0001–0006 ditulis
 - [x] `sqlfluff` lint jalan di CI (belum blocking; run pertama: 49 pelanggaran di 8 model, 35 di antaranya LT01 spasi)
@@ -215,9 +215,14 @@ Sisa:
   contract → ditolak `missing in contract`. `fct_shipment` pakai `on_schema_change='append_new_columns'`: `'fail'`
   bikin tiap run incremental gagal karena `numeric(28,6)` dianggap beda dengan `numeric`.
   Postgres 84/84 (2× incremental + full-refresh, fingerprint sama), BigQuery 84/84, rekonsiliasi 9 tabel 0 beda)
-- [ ] Step CI "incremental vs full rebuild harus identik"
+- [x] Step CI "incremental vs full rebuild harus identik"
+  (22 Des: batch hari ke-2 di-rerun SETELAH hari ke-4, build incremental, fingerprint, lalu `--full-refresh`, fingerprint,
+  `diff`. Kasus ini lebih keras dari idempotency hari ke-4. Dicoba dulu di laptop dengan rerun 19 Des setelah 21 Des:
+  sama, fingerprint tetap `a616b03d9dea`)
 - [ ] Observability: SLA per tabel, alert Telegram kalau freshness `warn`/`error`, metrik run DAG ke Prometheus/Grafana
 - [ ] Silver incremental by `_batch_date` (biar nggak scan bronze penuh, lihat ADR-0001)
+  (22 Des: **diukur, ditunda.** Filter tidak mengurangi bytes BigQuery maupun buffer Postgres selama bronze tidak
+  dipartisi; angka & syarat di ADR-0001. Dikerjakan setelah ada billing + partition)
 - [ ] Prosedur backfill terdokumentasi (`docs/runbook.md`): backfill, re-run, rollback
 - [ ] `dbt docs generate` → publish ke GitHub Pages (lineage graph)
 

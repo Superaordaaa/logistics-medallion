@@ -16,4 +16,10 @@ aman di-retry oleh Airflow.
 - ✅ Load nggak pernah gagal karena tipe data; data mentah selalu bisa diaudit ulang.
 - ✅ Retry/re-run aman; idempotency dibuktikan di CI (fingerprint gold identik).
 - ⚠️ Bronze tumbuh terus. Di BigQuery sandbox tertolong expiry 60 hari; di produksi perlu retensi/partition.
-- ⚠️ Silver menanggung biaya scan bronze penuh. Nanti bisa diganti incremental by `_batch_date`.
+- ⚠️ Silver menanggung biaya scan bronze penuh. Incremental by `_batch_date` **diukur 22 Des dan ditunda**: filter
+  `_batch_date` tidak mengurangi data yang dibaca selama bronze tidak dipartisi. BigQuery dry-run `raw_shipments`
+  2.384.562 bytes dengan & tanpa filter 1 batch (tagihan per kolom, bukan per baris); Postgres 357 buffer di kedua query
+  (seq scan, tidak ada index). Partition dimatikan di sandbox (ADR-0007), dan sandbox menolak DML sehingga silver
+  incremental harus `table` di BigQuery. Layak dikerjakan setelah ada billing: bronze dipartisi per `_batch_date`,
+  lalu silver ambil id yang tersentuh batch baru dan hitung ulang versi terakhirnya dari seluruh bronze (bukan cuma
+  batch baru), supaya rerun batch lama tetap benar.
