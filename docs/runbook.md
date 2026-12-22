@@ -126,6 +126,9 @@ membacanya ([migration.md](migration.md)).
 - **Laptop sleep atau RAM penuh** membuat executor kehilangan driver (`NullPointerException` di heartbeater).
   Jangan jalankan stream bersamaan dengan DAG `telemetry_daily` (Spark batch ±3 GB).
 
+- **Load ke bronze** jalan otomatis tiap jam (DAG `truck_stream_hourly`). File state di `data/streaming/_loader_state/`
+  aman dihapus: loader akan bertanya ke bronze sekali, lalu menulis ulang state.
+
 Detail: [streaming/README.md](../streaming/README.md).
 
 ## 6. Biaya BigQuery

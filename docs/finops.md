@@ -78,6 +78,10 @@ data. Batch harian seluruh pipeline cuma ±1 GiB/hari. Jadi aturan untuk stream 
 - Load job gratis, dan batas per tabel (1.500/hari) jauh di atas 24/hari, jadi jumlah load job bukan masalah.
 - Status live "real-time" cukup di Postgres lokal. BigQuery diperbarui per jam.
 
+Diterapkan 22 Des di DAG `truck_stream_hourly` (menit 45 tiap jam): loader menyimpan daftar file yang sudah dimuat per
+target di `data/streaming/_loader_state/`. Jam tanpa file baru di log sink = **0 query** (bronze tidak ditanya, dbt
+di-skip lewat ShortCircuit). Bronze tetap sumber kebenaran: begitu ada file baru, loader mencocokkan dengan bronze dulu.
+
 Bulan Desember (sampai 21 Des, zona waktu tagihan PT): 829 query, 692 di antaranya kena minimum 10 MB, total 8,62 GiB
 (0,84 % kuota), dan 117 load job.
 

@@ -6,6 +6,10 @@
    Log: satu file per batch (baris JSON {"path", "action"}), tiap 10 batch dirangkum ke <n>.compact.
 2. File yang sudah ada di kolom `_source_file` bronze target itu dilewati, jadi aman dijalankan berulang.
 3. Semua file baru = satu CSV = satu load job (stream menulis puluhan file kecil per jam).
+4. Opsional `state_dir` (dipakai DAG per jam): daftar file yang sudah dimuat disimpan lokal per target. Kalau log
+   sink tidak punya file baru dibanding state, bronze tidak ditanya sama sekali, jadi jam-jam tanpa stream tidak
+   memakan query BigQuery (minimum 10 MB per query). State cuma jalan pintas: kalau ada file baru, bronze tetap
+   jadi sumber kebenaran.
 
 Aturan bronze sama dengan load_bronze (ADR-0001): teks + _batch_date (= dt), _loaded_at, _source_file.
 
@@ -94,12 +98,28 @@ def to_csv(files: list[str], sink_dir: str) -> tuple[str, list[str], int]:
     return tmp.name, cols, n
 
 
-def load_truck_windows(target: str | None = None, sink_dir: str = SINK_DIR) -> int:
+def _read_state(path: Path | None) -> set[str]:
+    return set(json.loads(path.read_text(encoding="utf-8"))) if path and path.exists() else set()
+
+
+def _write_state(path: Path | None, files: list[str]) -> None:
+    if path:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(sorted(files)), encoding="utf-8")
+
+
+def load_truck_windows(target: str | None = None, sink_dir: str = SINK_DIR, state_dir: str | None = None) -> int:
     target = target or os.getenv("DWH_TARGET", "local")
+    committed = committed_files(sink_dir)
+    state = Path(state_dir, f"{target}.json") if state_dir else None
+    if state and set(committed) <= _read_state(state):
+        print(f"[{target}] bronze.{TABLE}: tidak ada file baru di log sink (bronze tidak dicek)")
+        return 0
     loaded = {"local": _loaded_postgres, "bq": _loaded_bigquery}[target]()
-    new = [f for f in committed_files(sink_dir) if f not in loaded]
+    new = [f for f in committed if f not in loaded]
     if not new:
         print(f"[{target}] bronze.{TABLE}: tidak ada file baru")
+        _write_state(state, committed)
         return 0
     path, cols, n = to_csv(new, sink_dir)
     try:
@@ -108,6 +128,7 @@ def load_truck_windows(target: str | None = None, sink_dir: str = SINK_DIR) -> i
         os.unlink(path)
     if got != n:
         raise RuntimeError(f"[{target}] bronze.{TABLE}: {n} baris dibaca, {got} termuat")
+    _write_state(state, committed)   # baru ditulis setelah load sukses
     print(f"[{target}] bronze.{TABLE} +{got} rows dari {len(new)} file")
     return got
 

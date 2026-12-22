@@ -30,7 +30,8 @@ Detail tiap fase: [docs/PROJECT_PLAN.md](docs/PROJECT_PLAN.md)
 ![Arsitektur pipeline saat ini](docs/img/arsitektur.png)
 
 Airflow menjalankan semuanya tiap hari: Spark telemetri jam 05:00, pipeline jam 06:00, laporan biaya jam 07:00 WIB.
-Streaming (Kafka → Spark) masih dijalankan manual dan di CI. Setelah tiap build, `dbt source freshness` dicek; kalau bronze telat
+Streaming (Kafka → Spark) dinyalakan manual; hasilnya dimuat DAG `truck_stream_hourly` tiap jam, dan dbt di-skip kalau tidak ada file baru
+(DAG ini di-pause saat stream tidak dipakai). Setelah tiap build, `dbt source freshness` dicek; kalau bronze telat
 (warn/error), alert masuk Telegram.
 Pipeline yang sama bisa jalan di Postgres dan BigQuery. Default repo ini Postgres saja; mode paralel dinyalakan lewat `DWH_TARGETS`.
 Diagram lengkap per fase ada di [docs/architecture/](docs/architecture/), alasan di balik tiap keputusan ada di [docs/adr/](docs/adr/).
@@ -210,7 +211,7 @@ bikin macro dengan `adapter.dispatch` (`postgres__xxx` / `bigquery__xxx`).
 
 ```
 airflow/            Dockerfile (Airflow 2.10.5 + dbt di venv terpisah)
-dags/               logistics_medallion, bq_cost_monitor, telemetry_daily (Spark via DockerOperator)
+dags/               logistics_medallion, bq_cost_monitor, telemetry_daily (Spark via DockerOperator), truck_stream_hourly
 include/generator/  data generator, deterministik per tanggal, sengaja ada data kotor; telemetri GPS
 include/loader/     load CSV/Parquet ke bronze, Postgres (COPY) atau BigQuery (load job)
 include/finops/     guard dry-run, counter, bot Telegram, salinan ke Postgres
