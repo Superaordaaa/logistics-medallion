@@ -68,8 +68,8 @@ flowchart LR
     U --> T[Telegram]
 ```
 
-### v0.3: Postgres & BigQuery paralel, kondisi sekarang (Fase 3)
-Sumber gambar `docs/img/arsitektur.png` di README. Cabang BigQuery jalan kalau `DWH_TARGETS=local,bq`.
+### v0.3: Postgres & BigQuery paralel (Fase 3)
+Cabang BigQuery jalan kalau `DWH_TARGETS=local,bq`.
 ```mermaid
 flowchart LR
     G[Generator Python] -->|CSV| L[(landing)]
@@ -103,29 +103,37 @@ flowchart LR
     AF{{Airflow lokal}} -.-> G & B & S & OPS
 ```
 
-### v0.5: Spark + Kafka (Fase 5)
+### v0.5: Spark + Kafka, kondisi sekarang (Fase 5, 22 Des 2026)
+Sumber gambar `docs/img/arsitektur.png` di README. Postgres selalu jalan; cabang BigQuery kalau `DWH_TARGETS=local,bq`.
+Jam = jadwal DAG Airflow (WIB). Streaming belum dijadwal Airflow: producer, job Spark, dan loader jendela 5 menit masih dijalankan manual (dan di CI).
 ```mermaid
 flowchart LR
-    TG[Generator telemetri] -->|Parquet| TL[(landing/telemetry)]
-    TL --> SPB[Spark batch<br/>telemetry_daily] --> B
+    TG[Generator telemetri<br/>ping tiap 10 detik] -->|Parquet| TP[(data/telemetry)]
+    TP --> SPB[Spark batch<br/>ringkasan harian · 05:00] -->|Parquet| B
     P[Producer event truk] --> K[[Kafka<br/>truck-events]]
-    K --> SPS[Spark Structured Streaming<br/>watermark + window] -->|Parquet micro-batch| B
-    G[Generator shipment] --> B[(bronze)]
-    B -->|dbt| S[(silver)] --> Gd[(gold)]
+    K --> SPS[Spark Structured Streaming<br/>window 5 menit + watermark] -->|Parquet + checkpoint| B
+    G[Generator shipment<br/>ikut perjalanan GPS · 06:00] -->|CSV| B[(bronze<br/>Postgres + BigQuery)]
+    B -->|dbt + seed SLA| S[(silver)] --> Gd[(gold<br/>margin, utilisasi, live status)]
+    Gd --> R{{rekonsiliasi<br/>Postgres = BigQuery}}
+    Gd --> SS[Superset]
+    J[(BigQuery<br/>riwayat job)] -->|07:00| U[(ops<br/>biaya harian)] --> T[Telegram]
 ```
 
 ### v0.6: Full GCP serverless (Fase 6)
+Bagian batch sudah ditulis di `infra/` (lolos `terraform validate` di CI, **belum di-apply**: butuh project dengan
+billing). Satu image job dipanggil tiga kali dengan argumen berbeda. Garis putus-putus = belum dikerjakan.
 ```mermaid
 flowchart LR
-    SCH[Cloud Scheduler] --> WF[Workflows]
-    WF --> CRG[Cloud Run Job<br/>generate + load]
-    CRG --> GCS[(GCS landing)]
-    GCS -->|load job| B[(BigQuery bronze)]
-    WF --> CRD[Cloud Run Job<br/>dbt build] --> S[(silver)] --> Gd[(gold)]
-    WF --> DP[Dataproc Serverless<br/>Spark telemetri] --> B
-    PS[[Pub/Sub]] --> B
-    Gd --> LS[Looker Studio]
-    TF{{Terraform}} -. provision .-> GCS & B & CRG & CRD & WF & PS
+    SCH[Cloud Scheduler<br/>06:00 WIB, dibuat pause] --> WF[Workflows<br/>hitung tanggal batch sekali]
+    WF -->|generate| CR[Cloud Run Job<br/>image yang sama]
+    WF -->|load| CR
+    WF -->|dbt --selector daily_batch| CR
+    CR <--> GCS[(GCS landing<br/>hapus 30 hari)]
+    CR -->|load job| B[(BigQuery bronze)] --> S[(silver)] --> Gd[(gold)]
+    DP[Dataproc Serverless<br/>Spark telemetri] -.-> B
+    PS[[Pub/Sub]] -.-> B
+    Gd -.-> LS[Looker Studio]
+    TF{{Terraform}} -. provision .-> GCS & CR & WF & SCH
 ```
 
 ### v1.0: Production-grade (Fase 7)
@@ -225,7 +233,7 @@ erDiagram
 | Contracts | dbt model contracts di gold | Fase 7 |
 | Lineage | dbt docs di GitHub Pages | Fase 7 |
 | Biaya | Guard dry-run, `maximum_bytes_billed`, usage counter, budget alert | ✅ (budget alert di Fase 6) |
-| Keamanan | Service account least-privilege; tanpa file key di cloud | Fase 3 / 6 |
+| Keamanan | Service account least-privilege; tanpa file key di cloud | Fase 3 ✅ / Fase 6 ditulis (SA per peran, ADC) |
 
 ## 7. Status
 | Versi | Status |
@@ -234,7 +242,9 @@ erDiagram
 | v0.2 FinOps | ✅ 16 Des 2026 |
 | v0.3 BigQuery | ✅ 16 Des 2026, paralel harian sejak 17 Des |
 | v0.4 Optimasi BigQuery | ✅ diukur 17 Des 2026; partition opsional (ADR-0007) |
-| v0.5–v1.0 | ⚪ belum mulai |
+| v0.5 Spark + Kafka | ✅ 22 Des 2026 (tag `v0.5-spark-streaming`); generator shipment mengikuti GPS + SLA rute 22 Des |
+| v0.6 GCP serverless | 🟡 persiapan selesai 22 Des (image job, landing GCS, Terraform tervalidasi); eksekusi butuh Free Trial |
+| v1.0 | ⚪ belum mulai |
 
 ## 8. Retrospective
 *(diisi di akhir Fase 7: keputusan mana yang tepat, apa yang bakal diubah, apa yang dipelajari)*
