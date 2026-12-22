@@ -147,7 +147,8 @@ Lihat `streaming/README.md` dan ADR-0005. Jalankan per profile compose biar RAM 
   (22 Des: `truck_stream_hourly`, menit 45. Loader pakai state lokal per target → jam tanpa file baru tidak bertanya ke
   bronze (0 query BigQuery); ShortCircuit melewati dbt kalau 0 baris. 3 unit test, termasuk state yang ketinggalan
   (bronze tetap sumber kebenaran). `airflow tasks test`: run 1 cek bronze sekali, run 2 "bronze tidak dicek";
-  `dbt build --select stg_truck_window_5m+` 11/11 di local & bq)
+  `dbt build --select stg_truck_window_5m+` 11/11 di local & bq. Run terjadwal pertama setelah unpause: sukses, load 2 target
+  sukses, dbt 2 target di-skip. Keputusan Audra: DAG di-pause lagi, dinyalakan saat stream dipakai)
 
 **Selesai kalau:** batch telemetri + stream jalan end-to-end, benchmark tertulis → `v0.5-spark-streaming`.
 
