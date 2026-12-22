@@ -10,6 +10,7 @@ Repo ini dipamerin di GitHub + seri post LinkedIn, jadi kejelasan, dokumentasi, 
 - Rencana & checklist per fase: `docs/PROJECT_PLAN.md` (sumber kebenaran untuk "lagi di fase apa")
 - Arsitektur & diagram: `docs/architecture/README.md`
 - Keputusan arsitektur: `docs/adr/` (bikin ADR baru untuk keputusan besar)
+- Re-run / backfill / rollback: `docs/runbook.md` (baca sebelum trigger DAG manual atau reset bronze)
 
 ## Aturan keras
 1. **Budget Rp0.** Jangan tambah resource cloud berbayar / yang nyala 24 jam. Jangan sarankan upgrade billing.
