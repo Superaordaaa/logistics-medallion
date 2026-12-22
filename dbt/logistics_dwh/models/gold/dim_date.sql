@@ -22,15 +22,15 @@ base as (
 
 select
     date_day,
-    cast(extract(year from date_day) as {{ dbt.type_int() }})     as year,
-    cast(extract(quarter from date_day) as {{ dbt.type_int() }})  as quarter,
-    cast(extract(month from date_day) as {{ dbt.type_int() }})    as month,
-    cast(extract(day from date_day) as {{ dbt.type_int() }})      as day_of_month,
+    cast(extract(year from date_day) as {{ dbt.type_int() }}) as year,
+    cast(extract(quarter from date_day) as {{ dbt.type_int() }}) as quarter,
+    cast(extract(month from date_day) as {{ dbt.type_int() }}) as month,
+    cast(extract(day from date_day) as {{ dbt.type_int() }}) as day_of_month,
     iso_day_of_week,
     case iso_day_of_week
         when 1 then 'Mon' when 2 then 'Tue' when 3 then 'Wed' when 4 then 'Thu'
         when 5 then 'Fri' when 6 then 'Sat' else 'Sun'
-    end                                                           as day_name,
-    iso_day_of_week >= 6                                          as is_weekend,
-    cast({{ dbt.date_trunc('month', 'date_day') }} as date)       as month_start
+    end as day_name,
+    iso_day_of_week >= 6 as is_weekend,
+    cast({{ dbt.date_trunc('month', 'date_day') }} as date) as month_start
 from base

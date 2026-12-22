@@ -43,8 +43,5 @@ select
         else changed_on
     end as valid_from,
     lead(changed_on) over (partition by customer_id order by changed_on) as valid_to,
-    case
-        when lead(changed_on) over (partition by customer_id order by changed_on) is null then true
-        else false
-    end as is_current
+    lead(changed_on) over (partition by customer_id order by changed_on) is null as is_current
 from versions

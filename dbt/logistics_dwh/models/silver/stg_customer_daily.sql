@@ -12,10 +12,10 @@ with ranked as (
 
 select
     customer_id,
-    {{ to_date('_batch_date') }}       as batch_date,
-    {{ clean_text('customer_name') }}  as customer_name,
-    {{ clean_text('segment') }}        as segment,
-    upper(trim(tier))                  as tier,
-    {{ initcap_city('city') }}         as city
+    {{ to_date('_batch_date') }} as batch_date,
+    {{ clean_text('customer_name') }} as customer_name,
+    {{ clean_text('segment') }} as segment,
+    upper(trim(tier)) as tier,
+    {{ initcap_city('city') }} as city
 from ranked
 where rn = 1

@@ -198,7 +198,13 @@ Sudah terbukti (CI GitHub hijau sejak 14 Des, kecuali yang ditandai):
 - [x] `sqlfluff` lint jalan di CI (belum blocking; run pertama: 49 pelanggaran di 8 model, 35 di antaranya LT01 spasi)
 
 Sisa:
-- [ ] Rapikan lint → jadikan step CI blocking
+- [x] Rapikan lint → jadikan step CI blocking
+  (22 Des: 128 pelanggaran di 15 model → 0. Aturan "alias rata kolom" dilepas (model separuh rata, separuh tidak; gaya
+  dbt Labs tidak meratakan). `sqlfluff fix` sekaligus ternyata **merusak Jinja** (macro `dbt.datediff` jadi dobel di
+  `is_late`), jadi fix dijalankan per aturan dan tiap file dicek blok Jinja-nya tetap sama. Bukti: SQL hasil compile cuma
+  beda di 3 model yang memang diubah, fingerprint gold Postgres sama setelah build & full-refresh, BigQuery 84/84 +
+  rekonsiliasi 9 tabel 0 beda. Sisa pengecualian: `year/quarter/month` (nama kolom dipakai dashboard) dan 4 baris
+  `noqa: LT05` yang panjang karena hasil render macro)
 - [ ] dbt **model contracts** di gold (kolom + tipe dikunci), uji skenario source nambah kolom / ganti tipe
 - [ ] Step CI "incremental vs full rebuild harus identik"
 - [ ] Observability: SLA per tabel, alert Telegram kalau freshness `warn`/`error`, metrik run DAG ke Prometheus/Grafana

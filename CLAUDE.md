@@ -83,7 +83,8 @@ dbt source freshness --profiles-dir . --target local
 - Fase 4 (branch `phase-4-bq-optimization`): partition diukur, mati secara default karena sandbox menghapus partisi > 60 hari
   (ADR-0007, `docs/bq-optimization.md`). Jangan nyalakan `bq_partition` selama tanpa billing.
 - Reset DWH dev (mis. setelah generator berubah): drop & create schema bronze/silver/gold, backfill ulang, clear DAG run.
-- sqlfluff jalan di CI tapi masih 49 pelanggaran (belum blocking).
+- sqlfluff **blocking** di CI sejak 22 Des (0 pelanggaran). Jangan `sqlfluff fix` semua aturan sekaligus: pernah
+  menggandakan macro Jinja. Fix per aturan (`--rules LT01,...`), lalu cek SQL hasil compile/fingerprint.
 - Fase 5 selesai, tag `v0.5-spark-streaming` (PR #6 Spark batch, PR #7 Kafka + Structured Streaming).
 - Generator shipment mengikuti telemetri sejak 22 Des (branch `fix-generator-consistency`): shipment hanya di perjalanan
   berangkat truk itu, ±29/hari. Telemetri tidak berubah. Jangan acak lagi truk/rute shipment.
