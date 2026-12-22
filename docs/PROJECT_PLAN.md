@@ -163,7 +163,10 @@ Persiapan (masih gratis, sebelum daftar trial):
   muat di jatah gratis Artifact Registry 0,5 GB, tapi cuma 2 versi → hapus image lama tiap push)
 - [ ] `infra/` Terraform: GCS bucket landing, dataset BigQuery, Artifact Registry, Cloud Run Jobs,
       Cloud Scheduler, Workflows, service account + IAM minimal, budget alert
-- [ ] Loader: tambah mode load dari GCS (`load_table_from_uri`)
+- [x] Loader: tambah mode load dari GCS (`load_table_from_uri`)
+  (22 Des, `job/landing.py`: `--landing gs://bucket/prefix`. Bukan `load_table_from_uri`: file diunduh ke folder
+  sementara lalu lewat loader biasa, karena load dari URI tidak bisa menambah kolom metadata bronze (ADR-0001).
+  Dites dengan emulator `fake-gcs-server`: generate & load di 2 container terpisah → fingerprint gold sama)
 
 Eksekusi (Free Trial):
 - [ ] Daftar Free Trial, `terraform apply`
