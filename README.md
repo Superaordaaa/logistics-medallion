@@ -11,7 +11,7 @@ dengan budget **Rp0**.
 ![Dashboard Direct Margin di Superset](docs/img/superset_direct_margin.png)
 *Screenshot 22 Des 2026. Late rate = waktu tempuh melewati target SLA rute (p90 historis, [docs/sla.md](docs/sla.md)).*
 
-**Stack:** Python · Airflow 2.10 · dbt 1.9 · Postgres 16 · BigQuery (sandbox) · Spark 3.5 · Kafka 3.8 · Superset 4.1 · Docker Compose · GitHub Actions · Terraform
+**Stack:** Python · Airflow 2.10 · dbt 1.9 · Postgres 16 · BigQuery (sandbox) · Spark 3.5 · Kafka 3.8 · Superset 4.1 · Docker Compose · Prometheus · Grafana · GitHub Actions · Terraform
 
 | Fase | Isi | Status |
 |---|---|---|
@@ -21,7 +21,7 @@ dengan budget **Rp0**.
 | 4 | Optimasi BigQuery: partition/cluster diukur | ✅ Selesai |
 | 5 | Spark batch (telemetri GPS) + Kafka & Structured Streaming | ✅ Selesai |
 | 6 | Full GCP serverless (Cloud Run Jobs, Workflows, Terraform) | 🟡 Kode siap & lolos CI, belum di-deploy (butuh billing) |
-| 7 | Production-grade: contracts, lint blocking, runbook, dbt docs publik, alert freshness | 🟡 Berjalan (metrik Grafana menyusul) |
+| 7 | Production-grade: contracts, lint blocking, runbook, dbt docs publik, alert freshness, metrik Grafana | 🟡 Berjalan |
 
 Detail tiap fase: [docs/PROJECT_PLAN.md](docs/PROJECT_PLAN.md)
 
@@ -166,6 +166,15 @@ python bi/bootstrap.py finops-bigquery               # dashboard biaya, setelah 
 ```
 Dashboard dibuat lewat REST API dan aman dijalankan ulang, jadi bisa dibikin ulang dari repo, bukan hasil klik manual.
 
+**Metrik Airflow di Grafana** (opsional, ±200 MB RAM). Airflow kirim StatsD → `statsd-exporter` → Prometheus → Grafana.
+Datasource dan dashboard di-provision dari `monitoring/`, jadi tidak ada klik manual:
+```bash
+docker compose --profile monitoring up -d            # Grafana http://localhost:3000 (admin/admin), Prometheus :9090
+# di .env: AIRFLOW_STATSD_ON=true, lalu
+docker compose up -d airflow-scheduler airflow-webserver
+```
+Isinya: heartbeat scheduler, import error, jumlah task sukses/gagal, durasi rata-rata per DAG dan per task.
+
 <details>
 <summary><b>Perintah lain: backfill, dbt manual, unit test</b></summary>
 
@@ -225,6 +234,7 @@ job/                Dockerfile image Fase 6
 infra/              Terraform Fase 6 (lolos validate, belum di-apply)
 sql/init/           bikin db `dwh` + schema bronze/silver/gold di Postgres
 bi/                 Superset: Dockerfile, config, bootstrap.py (bikin dashboard via API)
+monitoring/         statsd mapping, Prometheus, Grafana (datasource + dashboard di-provision)
 tests/              pytest untuk generator, loader, FinOps, migrasi, dan job
 docs/               rencana, arsitektur, ADR, baseline, FinOps, migrasi, SLA, benchmark
 ```

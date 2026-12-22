@@ -231,6 +231,7 @@ erDiagram
 | Testing | pytest, dbt tests, CI | ✅ |
 | Idempotency | Fingerprint gold sebelum/sesudah re-run di CI | ✅ |
 | Freshness | `dbt source freshness` setelah tiap build, alert Telegram kalau warn/error (stream manual dikecualikan) | ✅ alert sejak 22 Des |
+| Metrik orchestrator | Airflow StatsD → statsd-exporter → Prometheus → Grafana (profile `monitoring`, dashboard di-provision) | ✅ 22 Des, lokal |
 | Rekonsiliasi lintas engine | Semua baris & kolom gold, Postgres vs BigQuery ([migration.md](../migration.md)) | ✅ |
 | Contracts | dbt model contracts di semua model gold (nama + tipe kolom, satu deklarasi untuk 2 engine) | ✅ 22 Des |
 | Lineage | dbt docs di GitHub Pages, dibangun CI dari target lokal (tanpa project ID GCP) | ✅ 22 Des |

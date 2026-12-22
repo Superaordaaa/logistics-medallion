@@ -131,7 +131,17 @@ membacanya ([migration.md](migration.md)).
 
 Detail: [streaming/README.md](../streaming/README.md).
 
-## 6. Biaya BigQuery
+## 6. Metrik Airflow (Grafana)
+
+Kalau profile `monitoring` nyala: http://localhost:3000, dashboard **Airflow: logistics-medallion**.
+- Heartbeat 0 → scheduler mati, cek `docker compose ps` dan log `airflow-scheduler`.
+- Import error > 0 → `airflow dags list-import-errors`.
+- Task gagal > 0 → buka DAG di Airflow, lalu ikuti bagian 2.
+- Counter sukses/gagal di-reset tiap `statsd-exporter` restart. Riwayat lengkap tetap di Airflow, bukan di sini.
+- Profile dimatikan tapi `AIRFLOW_STATSD_ON` masih true: Airflow cuma gagal kirim UDP, DAG tetap jalan.
+  Tetap kembalikan ke false biar log bersih.
+
+## 7. Biaya BigQuery
 - Semua query dbt dibatasi `maximum_bytes_billed` 1 GB; query ad-hoc lewat guard dry-run (`include/finops/bq_guard.py`).
 - Laporan pemakaian harian masuk Telegram 07:00 WIB (DAG `bq_cost_monitor`). Kalau angkanya melonjak, lihat
   [finops.md](finops.md) bagian "Dampak streaming": tiap siklus dbt kena minimum 10 MB per tabel.

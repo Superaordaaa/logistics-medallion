@@ -36,6 +36,7 @@ infra/                    Terraform Fase 6 (validate saja, belum di-apply; janga
 job/                      image Fase 6 (Cloud Run Jobs): Dockerfile + requirements; entrypoint include/job/run.py
 scripts/                  run_local_batch.py (generate+load tanpa Airflow, juga di-mount ke container), gold_fingerprint.sql
 bi/                       Superset (profile compose `bi`): Dockerfile + psycopg2, config, bootstrap.py (dashboard via REST API)
+monitoring/               profile compose `monitoring`: statsd-exporter → Prometheus → Grafana (dashboard di-provision); butuh AIRFLOW_STATSD_ON=true di .env
 tests/                    pytest
 sql/init/                 init db dwh + schema bronze/silver/gold
 streaming/                rencana Fase 5 (Spark + Kafka)
