@@ -235,6 +235,8 @@ Sisa:
   retensi 7 hari, Grafana 11.2.0), mapping regex supaya task di TaskGroup (`bq.dbt_build`) tetap jadi label `task_id`,
   dashboard `monitoring/grafana/dashboards/airflow.json` di-provision. Default mati (`AIRFLOW_STATSD_ON=false`).
   Dicoba dengan 2 run `truck_stream_hourly`: label dag_id/task_id/state kebaca benar, task sukses 4, gagal 0.
+  Lalu re-run batch 21 Des lewat `clear`: 16 task sukses (freshness local & bq "semua source segar", reconcile 9 tabel 0 beda),
+  dashboard: run 2,6 menit, task terlama `bq.dbt_build` 1,3 menit.
   Sisa: SLA per tabel)
 - [ ] Silver incremental by `_batch_date` (biar nggak scan bronze penuh, lihat ADR-0001)
   (22 Des: **diukur, ditunda.** Filter tidak mengurangi bytes BigQuery maupun buffer Postgres selama bronze tidak

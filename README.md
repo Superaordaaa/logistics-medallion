@@ -175,6 +175,8 @@ docker compose up -d airflow-scheduler airflow-webserver
 ```
 Isinya: heartbeat scheduler, import error, jumlah task sukses/gagal, durasi rata-rata per DAG dan per task.
 
+![Dashboard Grafana metrik Airflow](docs/img/grafana_airflow.png)
+
 <details>
 <summary><b>Perintah lain: backfill, dbt manual, unit test</b></summary>
 

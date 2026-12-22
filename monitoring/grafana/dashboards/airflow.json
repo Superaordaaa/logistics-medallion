@@ -210,8 +210,8 @@
       "gridPos": {
         "x": 0,
         "y": 5,
-        "w": 12,
-        "h": 8
+        "w": 24,
+        "h": 6
       },
       "targets": [
         {
@@ -252,23 +252,23 @@
           "valueSize": 16
         },
         "minVizHeight": 16,
-        "maxVizHeight": 36,
-        "sizing": "manual"
+        "maxVizHeight": 24,
+        "sizing": "auto"
       }
     },
     {
       "id": 6,
-      "title": "Durasi rata-rata per task (10 terlama)",
+      "title": "Durasi rata-rata per task (10 terlama, semua DAG)",
       "type": "bargauge",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 12,
-        "y": 5,
-        "w": 12,
-        "h": 8
+        "x": 0,
+        "y": 11,
+        "w": 24,
+        "h": 11
       },
       "targets": [
         {
@@ -278,7 +278,7 @@
             "uid": "prometheus"
           },
           "expr": "topk(10, airflow_task_duration_seconds_sum / airflow_task_duration_seconds_count)",
-          "legendFormat": "{{dag_id}} · {{task_id}}",
+          "legendFormat": "{{task_id}}",
           "instant": true
         }
       ],
@@ -298,18 +298,18 @@
         "displayMode": "basic",
         "showUnfilled": true,
         "valueMode": "text",
-        "namePlacement": "top",
+        "namePlacement": "left",
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
           ]
         },
         "text": {
-          "titleSize": 14,
-          "valueSize": 16
+          "titleSize": 12,
+          "valueSize": 14
         },
         "minVizHeight": 16,
-        "maxVizHeight": 36,
+        "maxVizHeight": 24,
         "sizing": "manual"
       }
     },
@@ -323,9 +323,9 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 13,
+        "y": 22,
         "w": 24,
-        "h": 7
+        "h": 8
       },
       "targets": [
         {
