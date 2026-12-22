@@ -50,7 +50,7 @@ load_today as (
         -- BigQuery: pickup_at DATETIME, waktu stream TIMESTAMP → samakan tipenya
         cast(min(f.pickup_at) as {{ dbt.type_timestamp() }}) as pickup_at,
         min(f.sla_hours) as sla_hours,
-        count(*) as shipments
+        cast(count(*) as {{ dbt.type_int() }}) as shipments
     from {{ ref('fct_shipment') }} as f
     inner join latest as l
         on f.truck_id = l.truck_id and cast(f.pickup_at as date) = l.window_date
@@ -116,7 +116,7 @@ select
     case
         when moving_pings > 0 then 0
         when last_moving_window_end is null then null
-        else {{ dbt.datediff('last_moving_window_end', 'window_end', 'minute') }}
+        else cast({{ dbt.datediff('last_moving_window_end', 'window_end', 'minute') }} as {{ dbt.type_int() }})  -- noqa: LT05
     end as stopped_minutes,
     case
         when moving_pings > 0 then 'MOVING'
@@ -140,5 +140,5 @@ select
         else 'ON_TRACK'
     end as sla_status,
     -- truk yang sinyalnya tertinggal
-    {{ dbt.datediff('last_event_ts', 'as_of_ts', 'minute') }} as data_lag_minutes  -- noqa: LT05
+    cast({{ dbt.datediff('last_event_ts', 'as_of_ts', 'minute') }} as {{ dbt.type_int() }}) as data_lag_minutes  -- noqa: LT05
 from base

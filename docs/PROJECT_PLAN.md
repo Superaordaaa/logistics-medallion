@@ -205,7 +205,16 @@ Sisa:
   beda di 3 model yang memang diubah, fingerprint gold Postgres sama setelah build & full-refresh, BigQuery 84/84 +
   rekonsiliasi 9 tabel 0 beda. Sisa pengecualian: `year/quarter/month` (nama kolom dipakai dashboard) dan 4 baris
   `noqa: LT05` yang panjang karena hasil render macro)
-- [ ] dbt **model contracts** di gold (kolom + tipe dikunci), uji skenario source nambah kolom / ganti tipe
+- [x] dbt **model contracts** di gold (kolom + tipe dikunci), uji skenario source nambah kolom / ganti tipe
+  (22 Des: `+contract: enforced` untuk semua gold, 102 kolom di `_gold.yml` pakai alias generik (`string`, `integer`,
+  `timestamp`, `numeric`) yang diterjemahkan dbt per engine; dicek dengan tipe salah sengaja → ditolak di Postgres dan
+  BigQuery, tabel lama tidak tersentuh. Ketemu beda tipe antar engine yang selama ini tersembunyi: `count(*)` = `bigint`
+  dan selisih menit `datediff` = `double precision` di Postgres, `INT64` di BigQuery → 6 kolom di-cast ke integer,
+  nilai sama persis (EXCEPT 0 baris dua arah). Skenario: silver nambah kolom → gold aman (kolom dipilih eksplisit);
+  silver ganti `capacity_ton` jadi teks → `dim_truck` ditolak `TEXT vs DECIMAL`; gold nambah kolom tanpa update
+  contract → ditolak `missing in contract`. `fct_shipment` pakai `on_schema_change='append_new_columns'`: `'fail'`
+  bikin tiap run incremental gagal karena `numeric(28,6)` dianggap beda dengan `numeric`.
+  Postgres 84/84 (2× incremental + full-refresh, fingerprint sama), BigQuery 84/84, rekonsiliasi 9 tabel 0 beda)
 - [ ] Step CI "incremental vs full rebuild harus identik"
 - [ ] Observability: SLA per tabel, alert Telegram kalau freshness `warn`/`error`, metrik run DAG ke Prometheus/Grafana
 - [ ] Silver incremental by `_batch_date` (biar nggak scan bronze penuh, lihat ADR-0001)

@@ -6,8 +6,14 @@
 #}
 {{ config(
     materialized=var('fct_materialization', 'table' if target.type == 'bigquery' else 'incremental'),
-    unique_key='shipment_id'
+    unique_key='shipment_id',
+    on_schema_change='append_new_columns'
 ) }}
+{#
+  Contract + incremental wajib on_schema_change selain 'ignore'. 'fail' tidak dipakai: dbt menganggap
+  numeric(28,6) di tabel sementara beda dengan numeric di tabel contract, jadi tiap run incremental gagal.
+  Tipe & nama kolom tetap dijaga contract sebelum query jalan.
+#}
 {#
   Partition & cluster khusus BigQuery, mati secara default: sandbox menghapus partisi yang tanggalnya > 60 hari,
   jadi order lama hilang tanpa error (ADR-0007). Nyalakan hanya di project dengan billing.

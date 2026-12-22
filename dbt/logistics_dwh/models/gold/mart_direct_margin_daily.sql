@@ -5,14 +5,14 @@ select
     c.segment,
     c.tier,
     r.route_name,
-    count(*) as shipments,
+    cast(count(*) as {{ dbt.type_int() }}) as shipments,
     sum(f.weight_kg) as total_weight_kg,
     sum(f.revenue) as revenue,
     sum(f.total_cost) as total_cost,
     sum(f.direct_margin) as direct_margin,
     round(sum(f.direct_margin) / nullif(sum(f.revenue), 0), 4) as margin_pct,
     round(cast(avg(f.transit_hours) as {{ dbt.type_numeric() }}), 1) as avg_transit_hours,
-    sum(f.is_late) as late_shipments  -- target per rute dari seed route_sla
+    cast(sum(f.is_late) as {{ dbt.type_int() }}) as late_shipments  -- target per rute dari seed route_sla
 from {{ ref('fct_shipment') }} as f
 inner join {{ ref('dim_customer_history') }} as c
     on

@@ -5,7 +5,7 @@ with loads as (
     select
         truck_id,
         cast(pickup_at as date) as activity_date,
-        count(*) as shipments,
+        cast(count(*) as {{ dbt.type_int() }}) as shipments,
         sum(weight_kg) as load_kg,
         sum(revenue) as revenue,
         sum(direct_margin) as direct_margin
