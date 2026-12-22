@@ -21,6 +21,10 @@ models:
     gold:
       +schema: gold
       +materialized: table
+      # tipe & nama kolom gold dikunci di _gold.yml; alias generik (string, integer, timestamp)
+      # diterjemahkan dbt per engine, jadi satu deklarasi berlaku untuk Postgres dan BigQuery
+      +contract:
+        enforced: true
 
 seeds:
   logistics_dwh:
