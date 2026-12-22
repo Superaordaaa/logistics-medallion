@@ -1,0 +1,38 @@
+# generate → load → dbt di Cloud Run Job yang sama, dengan argumen berbeda.
+# Tanggal batch dihitung sekali di sini supaya ketiga langkah pasti memakai tanggal yang sama
+# (default: kemarin menurut WIB). Jalankan manual: gcloud workflows run pipeline-daily --data='{"date":"2026-12-21"}'
+main:
+  params: [args]
+  steps:
+    - init:
+        assign:
+          - job: ${sys.get_env("JOB_NAME")}
+          - yesterday: ${text.substring(time.format(sys.now() - 86400, "Asia/Jakarta"), 0, 10)}
+          - batch_date: ${default(map.get(args, "date"), yesterday)}
+    - generate:
+        call: run_step
+        args: {job: "${job}", step_args: ["generate", "--date", "${batch_date}"]}
+    - load:
+        call: run_step
+        args: {job: "${job}", step_args: ["load", "--date", "${batch_date}"]}
+    - dbt:
+        call: run_step
+        # daily_batch: tanpa turunan telemetri/stream sampai bronze-nya ada di cloud (dbt/logistics_dwh/selectors.yml)
+        args: {job: "${job}", step_args: ["dbt", "--selector", "daily_batch"]}
+    - done:
+        return: ${"batch " + batch_date + " selesai"}
+
+run_step:
+  params: [job, step_args]
+  steps:
+    - run:
+        # connector menunggu eksekusi job selesai; gagal = workflow gagal (job sendiri retry 1x)
+        call: googleapis.run.v2.projects.locations.jobs.run
+        args:
+          name: ${job}
+          body:
+            overrides:
+              containerOverrides:
+                - args: ${step_args}
+          connector_params:
+            timeout: 1800

@@ -124,3 +124,18 @@ jobs:
       - name: SQL lint (belum blocking)
         continue-on-error: true
         run: sqlfluff lint $DBT_DIR/models
+
+  # Fase 6: Terraform cuma dicek (tanpa akun GCP, tanpa apply)
+  infra:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.9.8
+      - run: terraform fmt -check -recursive
+      - run: terraform init -backend=false -input=false
+      - run: terraform validate -no-color

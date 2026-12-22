@@ -1,0 +1,4 @@
+# Salin ke terraform.tfvars (di-.gitignore) lalu isi.
+project_id      = "logistics-medallion-xxxx"
+billing_account = "XXXXXX-XXXXXX-XXXXXX"
+alert_email     = "kamu@example.com"

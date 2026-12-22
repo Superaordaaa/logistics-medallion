@@ -156,10 +156,22 @@ reconcile 9 tabel 0 beda; fingerprint sama setelah re-run batch dan setelah full
 
 ## Fase 6: Full GCP serverless (minggu 13–16)
 Persiapan (masih gratis, sebelum daftar trial):
-- [ ] `Dockerfile` job (generator + loader + dbt), test jalan lokal
-- [ ] `infra/` Terraform: GCS bucket landing, dataset BigQuery, Artifact Registry, Cloud Run Jobs,
+- [x] `Dockerfile` job (generator + loader + dbt), test jalan lokal
+  (`job/Dockerfile`, entrypoint `python -m job.run generate|load|dbt`, user non-root, `.dockerignore` menolak
+  `keys/` `.env` `data/`. 22 Des: batch 21 Des lewat image → Postgres 84/84, fingerprint gold sama; → BigQuery
+  dengan `DBT_BQ_METHOD=oauth` (ADC, tanpa path key) 84/84, reconcile 0 beda. Image 1,17 GB, terkompresi 231 MB:
+  muat di jatah gratis Artifact Registry 0,5 GB, tapi cuma 2 versi → hapus image lama tiap push)
+- [x] `infra/` Terraform: GCS bucket landing, dataset BigQuery, Artifact Registry, Cloud Run Jobs,
       Cloud Scheduler, Workflows, service account + IAM minimal, budget alert
-- [ ] Loader: tambah mode load dari GCS (`load_table_from_uri`)
+  (22 Des: ditulis, `terraform validate` lolos lokal (CI job `infra` ditambahkan), **belum pernah di-apply**.
+  us-central1, bucket hapus otomatis 30 hari, Artifact Registry simpan 2 versi (jatah 0,5 GB), 3 SA per peran,
+  workflow menghitung tanggal batch sekali untuk 3 langkah, dbt pakai selector `daily_batch` (tanpa turunan
+  telemetri/stream sampai bronze-nya ada di cloud), budget USD 1. Satu binding (`run.viewer` untuk polling
+  operasi) masih dugaan, lihat `infra/README.md`)
+- [x] Loader: tambah mode load dari GCS (`load_table_from_uri`)
+  (22 Des, `job/landing.py`: `--landing gs://bucket/prefix`. Bukan `load_table_from_uri`: file diunduh ke folder
+  sementara lalu lewat loader biasa, karena load dari URI tidak bisa menambah kolom metadata bronze (ADR-0001).
+  Dites dengan emulator `fake-gcs-server`: generate & load di 2 container terpisah → fingerprint gold sama)
 
 Eksekusi (Free Trial):
 - [ ] Daftar Free Trial, `terraform apply`

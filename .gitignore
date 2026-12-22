@@ -12,3 +12,9 @@ data/telemetry/
 data/telemetry_daily/
 data/streaming/
 data/.ivy2/
+
+# Terraform (Fase 6)
+infra/.terraform/
+infra/*.tfstate*
+infra/terraform.tfvars
+infra/.terraform.lock.hcl.bak
