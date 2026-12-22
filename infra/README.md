@@ -15,6 +15,12 @@ bawaan job (tanpa file key).
 
 Status 22 Des 2026: **ditulis & lolos `terraform validate`, belum pernah di-apply.** Apply butuh project dengan
 billing (Free Trial). Daftar trial adalah keputusan pemilik akun; tidak ada langkah di repo ini yang melakukannya.
+Project BigQuery sandbox (tanpa billing account) **tidak cukup**: Cloud Run, Workflows, Cloud Scheduler, dan
+Artifact Registry menolak di-enable sebelum project terhubung ke billing account (dicek 22 Des di Console).
+
+Scheduler dibuat **pause** (`scheduler_paused = true`), supaya jadwal 06:00 tidak jalan sebelum image ada.
+Nyalakan setelah run manual sukses: `gcloud scheduler jobs resume pipeline-daily --location=us-central1`
+atau set `scheduler_paused = false` lalu `terraform apply`.
 
 ## Cek tanpa akun GCP
 ```bash

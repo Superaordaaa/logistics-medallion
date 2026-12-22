@@ -11,7 +11,7 @@ dengan budget **Rp0**.
 ![Dashboard Direct Margin di Superset](docs/img/superset_direct_margin.png)
 *Screenshot 22 Des 2026. Late rate = waktu tempuh melewati target SLA rute (p90 historis, [docs/sla.md](docs/sla.md)).*
 
-**Stack:** Python · Airflow 2.10 · dbt 1.9 · Postgres 16 · BigQuery (sandbox) · Superset 4.1 · Docker Compose · GitHub Actions
+**Stack:** Python · Airflow 2.10 · dbt 1.9 · Postgres 16 · BigQuery (sandbox) · Spark 3.5 · Kafka 3.8 · Superset 4.1 · Docker Compose · GitHub Actions · Terraform
 
 | Fase | Isi | Status |
 |---|---|---|
@@ -19,7 +19,9 @@ dengan budget **Rp0**.
 | 2 | FinOps: guard, counter, dan laporan biaya BigQuery | ✅ Selesai |
 | 3 | Migrasi ke BigQuery, hasil dicocokkan dengan Postgres | ✅ Selesai |
 | 4 | Optimasi BigQuery: partition/cluster diukur | ✅ Selesai |
-| 5–7 | Spark & Kafka, GCP serverless, production-grade | 📋 Rencana |
+| 5 | Spark batch (telemetri GPS) + Kafka & Structured Streaming | ✅ Selesai |
+| 6 | Full GCP serverless (Cloud Run Jobs, Workflows, Terraform) | 🟡 Kode siap & lolos CI, belum di-deploy (butuh billing) |
+| 7 | Production-grade: contracts, lint blocking, runbook, alert | 📋 Berjalan |
 
 Detail tiap fase: [docs/PROJECT_PLAN.md](docs/PROJECT_PLAN.md)
 
@@ -27,13 +29,14 @@ Detail tiap fase: [docs/PROJECT_PLAN.md](docs/PROJECT_PLAN.md)
 
 ![Arsitektur pipeline saat ini](docs/img/arsitektur.png)
 
-Airflow menjalankan semuanya tiap hari: pipeline jam 06:00 WIB, laporan biaya jam 07:00 WIB.
+Airflow menjalankan semuanya tiap hari: Spark telemetri jam 05:00, pipeline jam 06:00, laporan biaya jam 07:00 WIB.
+Streaming (Kafka → Spark) masih dijalankan manual dan di CI.
 Pipeline yang sama bisa jalan di Postgres dan BigQuery. Default repo ini Postgres saja; mode paralel dinyalakan lewat `DWH_TARGETS`.
 Diagram lengkap per fase ada di [docs/architecture/](docs/architecture/), alasan di balik tiap keputusan ada di [docs/adr/](docs/adr/).
 
 ## Hasil
 
-### Orkestrasi: 15 run harian, semuanya sukses (per 16 Des 2026)
+### Orkestrasi: 22 run harian, semuanya sukses (per 22 Des 2026)
 
 ![Grid run DAG logistics_medallion di Airflow](docs/img/airflow_grid.png)
 
@@ -80,11 +83,13 @@ cocok gold.dim_customer_history: Postgres 45 baris, BigQuery 45 baris, 0 perbeda
 cocok gold.dim_date: Postgres 730 baris, BigQuery 730 baris, 0 perbedaan
 cocok gold.dim_route: Postgres 8 baris, BigQuery 8 baris, 0 perbedaan
 cocok gold.dim_truck: Postgres 30 baris, BigQuery 30 baris, 0 perbedaan
-cocok gold.fct_shipment: Postgres 21590 baris, BigQuery 21590 baris, 0 perbedaan
-cocok gold.mart_direct_margin_daily: Postgres 9530 baris, BigQuery 9530 baris, 0 perbedaan
+cocok gold.fct_shipment: Postgres 3317 baris, BigQuery 3317 baris, 0 perbedaan
+cocok gold.mart_direct_margin_daily: Postgres 2764 baris, BigQuery 2764 baris, 0 perbedaan
+cocok gold.fct_truck_utilization: Postgres 5610 baris, BigQuery 5610 baris, 0 perbedaan
+cocok gold.mart_truck_live_status: Postgres 30 baris, BigQuery 30 baris, 0 perbedaan
 ```
 
-Dicek 16 Des 2026 untuk 106 batch, semua kolom kecuali waktu load. Yang berubah, yang ketemu di jalan, dan biayanya:
+Dicek 22 Des 2026 untuk 112 batch (1 Sep–21 Des), semua kolom kecuali waktu load. Yang berubah, yang ketemu di jalan, dan biayanya:
 [docs/migration.md](docs/migration.md)
 
 ### Optimasi: partition hemat 94% bytes, tapi menghapus 45% data
@@ -98,12 +103,34 @@ Sandbox menghapus partisi yang tanggalnya lebih dari 60 hari, tanpa error. Jadi 
 yang menggagalkan build kalau baris hilang. Angka lengkap: [docs/bq-optimization.md](docs/bq-optimization.md) ·
 [ADR-0007](docs/adr/0007-no-partition-in-sandbox.md)
 
+### Spark: telemetri GPS 48 juta ping, kapan perlu Spark
+
+Generator telemetri bikin 1 ping tiap 10 detik untuk 30 truk (48,4 juta ping, 18 Jun–21 Des, Parquet per tanggal).
+Agregasi yang sama untuk 30 hari (7,76 juta ping), hasil ketiganya identik:
+
+| Engine | Median | Catatan |
+|---|---|---|
+| Postgres 16 | 51,0 dtk | baca seluruh tabel (row store) |
+| Spark local[4] | 23,9 dtk | partition pruning per `dt=`, kolom yang dipakai saja |
+| BigQuery | 3,2 dtk | 289 MiB dibaca |
+
+Spark dipakai hanya untuk telemetri besar dan streaming; shipment tetap dbt ([ADR-0005](docs/adr/0005-spark-scope.md)).
+Detail + eksperimen tuning: [docs/benchmark-telemetry.md](docs/benchmark-telemetry.md)
+
+### Streaming: Kafka → Spark Structured Streaming, exactly-once diuji
+
+Event truk masuk Kafka, Spark menghitung window 5 menit dengan watermark, hasilnya Parquet → bronze → `mart_truck_live_status`.
+Job sengaja di-`docker kill` di tengah batch: restart mengulang batch yang sama dengan offset Kafka yang sama persis,
+hasil akhir cocok dengan kunci jawaban (630 window, 0 kurang/lebih), dan 4 file yatim dari batch yang gagal tidak ikut dimuat.
+Detail: [streaming/README.md](streaming/README.md)
+
 ### CI: tiap push dites dari nol
 
 <img src="docs/img/ci_pipeline.png" alt="Step CI di GitHub Actions" width="640">
 
 Unit test → load 3 hari → dbt build + test → freshness → incremental → **idempotency check**: batch yang sama dijalankan ulang,
-dan fingerprint gold harus identik. SQL lint sudah jalan tapi belum blocking.
+dan fingerprint gold harus identik. Ada juga 1 jam streaming Kafka → Spark → bronze, dan `terraform validate` untuk `infra/`.
+SQL lint sudah jalan tapi belum blocking.
 
 ## Data kotor yang sengaja dibuat
 | Masalah | Ditangani di |
@@ -177,15 +204,19 @@ bikin macro dengan `adapter.dispatch` (`postgres__xxx` / `bigquery__xxx`).
 
 ```
 airflow/            Dockerfile (Airflow 2.10.5 + dbt di venv terpisah)
-dags/               logistics_medallion, bq_cost_monitor
-include/generator/  data generator, deterministik per tanggal, sengaja ada data kotor
-include/loader/     load CSV ke bronze, Postgres (COPY) atau BigQuery (load job)
+dags/               logistics_medallion, bq_cost_monitor, telemetry_daily (Spark via DockerOperator)
+include/generator/  data generator, deterministik per tanggal, sengaja ada data kotor; telemetri GPS
+include/loader/     load CSV/Parquet ke bronze, Postgres (COPY) atau BigQuery (load job)
 include/finops/     guard dry-run, counter, bot Telegram, salinan ke Postgres
 include/migration/  backfill bronze ke BigQuery, rekonsiliasi dengan Postgres
-dbt/logistics_dwh/  profiles.yml (target local & bq), macros portable, models silver/gold
+include/job/        entrypoint image Cloud Run (generate | load | dbt), landing lokal atau GCS
+dbt/logistics_dwh/  profiles.yml (target local & bq), macros portable, models silver/gold, seeds SLA
+spark/              job PySpark: telemetry_daily, stream_truck_events, benchmark
+streaming/          producer Kafka + catatan streaming
+job/                Dockerfile image Fase 6
+infra/              Terraform Fase 6 (lolos validate, belum di-apply)
 sql/init/           bikin db `dwh` + schema bronze/silver/gold di Postgres
 bi/                 Superset: Dockerfile, config, bootstrap.py (bikin dashboard via API)
-tests/              pytest untuk generator, loader, FinOps, dan migrasi
-docs/               rencana, arsitektur, ADR, baseline, panduan FinOps, catatan migrasi
-streaming/          rencana Fase 5 (Spark + Kafka)
+tests/              pytest untuk generator, loader, FinOps, migrasi, dan job
+docs/               rencana, arsitektur, ADR, baseline, FinOps, migrasi, SLA, benchmark
 ```

@@ -92,7 +92,9 @@ Lihat `streaming/README.md` dan ADR-0005. Jalankan per profile compose biar RAM 
 (matikan Superset/Kafka saat nggak dipakai).
 
 **5a. Spark batch: telemetri GPS (minggu 8–9)**
-- [ ] Generator telemetri: ping GPS tiap truk per 1 menit, histori 3–6 bulan (± 50–100 juta baris, Parquet, partisi per tanggal)
+- [x] Generator telemetri: ping GPS tiap truk per 1 menit, histori 3–6 bulan (± 50–100 juta baris, Parquet, partisi per tanggal)
+  (`generator/telemetry.py`: 1 ping tiap 10 detik (lebih rapat dari rencana), 30 truk, 18 Jun–21 Des = 187 partisi `dt`,
+  48,4 juta ping, 463 MB Parquet di `data/telemetry/`; noise sinyal hilang / GPS loncat / odometer 0. Dicek 22 Des)
 - [x] Service `spark` (profile `spark`, image resmi `apache/spark`, local mode) + job PySpark dipanggil dari Airflow
   (DAG `telemetry_daily` 05:00 WIB: generate telemetri → DockerOperator Spark `--check`, ADR-0008)
 - [x] Job `telemetry_daily`: jarak tempuh, jam jalan vs idle, kecepatan rata-rata/maks, deteksi stop > 30 menit per truk per hari
@@ -163,7 +165,7 @@ Persiapan (masih gratis, sebelum daftar trial):
   muat di jatah gratis Artifact Registry 0,5 GB, tapi cuma 2 versi → hapus image lama tiap push)
 - [x] `infra/` Terraform: GCS bucket landing, dataset BigQuery, Artifact Registry, Cloud Run Jobs,
       Cloud Scheduler, Workflows, service account + IAM minimal, budget alert
-  (22 Des: ditulis, `terraform validate` lolos lokal (CI job `infra` ditambahkan), **belum pernah di-apply**.
+  (22 Des: ditulis, `terraform fmt` + `validate` lolos lokal dan di CI job `infra` (PR #10), **belum pernah di-apply**.
   us-central1, bucket hapus otomatis 30 hari, Artifact Registry simpan 2 versi (jatah 0,5 GB), 3 SA per peran,
   workflow menghitung tanggal batch sekali untuk 3 langkah, dbt pakai selector `daily_batch` (tanpa turunan
   telemetri/stream sampai bronze-nya ada di cloud), budget USD 1. Satu binding (`run.viewer` untuk polling
