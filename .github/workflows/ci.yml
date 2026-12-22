@@ -121,6 +121,19 @@ jobs:
           cat before.txt
           diff before.txt after.txt && echo "Idempotent ✅"
 
+      # Batch lama di-rerun SETELAH batch baru (backfill / perbaikan data). fct_shipment incremental
+      # (ambil _loaded_at >= max) harus berakhir sama dengan bangun ulang penuh dari bronze.
+      - name: Incremental = full rebuild (rerun hari ke-2 setelah hari ke-4)
+        run: |
+          export PGPASSWORD=dwh
+          python scripts/run_local_batch.py --start 2026-12-02
+          dbt build --project-dir $DBT_DIR --profiles-dir $DBT_DIR --target local
+          psql -h localhost -U dwh -d dwh -tA -f scripts/gold_fingerprint.sql > incremental.txt
+          dbt build --project-dir $DBT_DIR --profiles-dir $DBT_DIR --target local --full-refresh
+          psql -h localhost -U dwh -d dwh -tA -f scripts/gold_fingerprint.sql > full.txt
+          cat full.txt
+          diff incremental.txt full.txt && echo "Incremental = full rebuild ✅"
+
       - name: SQL lint
         run: sqlfluff lint $DBT_DIR/models
 

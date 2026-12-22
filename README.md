@@ -129,7 +129,7 @@ Detail: [streaming/README.md](streaming/README.md)
 <img src="docs/img/ci_pipeline.png" alt="Step CI di GitHub Actions" width="640">
 
 Unit test → load 3 hari → dbt build + test → freshness → incremental → **idempotency check**: batch yang sama dijalankan ulang,
-dan fingerprint gold harus identik. Ada juga 1 jam streaming Kafka → Spark → bronze, dan `terraform validate` untuk `infra/`.
+dan fingerprint gold harus identik; batch lama yang di-rerun setelah batch baru juga harus sama dengan bangun ulang penuh. Ada juga 1 jam streaming Kafka → Spark → bronze, dan `terraform validate` untuk `infra/`.
 SQL lint (`sqlfluff`) blocking: model yang nggak rapi bikin CI merah.
 
 ## Data kotor yang sengaja dibuat
