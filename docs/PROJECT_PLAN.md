@@ -143,6 +143,11 @@ Lihat `streaming/README.md` dan ADR-0005. Jalankan per profile compose biar RAM 
   (counter + laporan Telegram sekarang menghitung load job & query yang kena minimum 10 MB. 1 siklus stream di BQ
   baca 0,36 MiB tapi ditagih 110 MiB → tiap 15 mnt = ±30 % kuota/bulan. Aturan: maksimal per jam, lewati dbt kalau
   tidak ada file baru. Detail di `docs/finops.md`)
+- [x] DAG load stream per jam (aturan FinOps di atas)
+  (22 Des: `truck_stream_hourly`, menit 45. Loader pakai state lokal per target → jam tanpa file baru tidak bertanya ke
+  bronze (0 query BigQuery); ShortCircuit melewati dbt kalau 0 baris. 3 unit test, termasuk state yang ketinggalan
+  (bronze tetap sumber kebenaran). `airflow tasks test`: run 1 cek bronze sekali, run 2 "bronze tidak dicek";
+  `dbt build --select stg_truck_window_5m+` 11/11 di local & bq)
 
 **Selesai kalau:** batch telemetri + stream jalan end-to-end, benchmark tertulis → `v0.5-spark-streaming`.
 

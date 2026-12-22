@@ -60,6 +60,7 @@ naik di akhir micro-batch, jadi toleransi efektifnya ±10 menit + panjang satu b
 
 Load ke bronze & gold:
 ```bash
+# otomatis tiap jam lewat DAG truck_stream_hourly; manual:
 docker compose exec airflow-scheduler python -m loader.load_truck_windows --target local   # incremental, aman diulang
 cd dbt/logistics_dwh && dbt build --select stg_truck_window_5m+   # → gold.mart_truck_live_status
 ```

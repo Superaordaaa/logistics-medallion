@@ -105,18 +105,20 @@ flowchart LR
 
 ### v0.5: Spark + Kafka, kondisi sekarang (Fase 5, 22 Des 2026)
 Sumber gambar `docs/img/arsitektur.png` di README. Postgres selalu jalan; cabang BigQuery kalau `DWH_TARGETS=local,bq`.
-Jam = jadwal DAG Airflow (WIB). Streaming belum dijadwal Airflow: producer, job Spark, dan loader jendela 5 menit masih dijalankan manual (dan di CI).
+Jam = jadwal DAG Airflow (WIB). Producer dan job Spark streaming dinyalakan manual (dan di CI); DAG `truck_stream_hourly` memuat hasilnya tiap jam
+(menit 45) dan melewati dbt kalau tidak ada file baru.
 ```mermaid
 flowchart LR
     TG[Generator telemetri<br/>ping tiap 10 detik] -->|Parquet| TP[(data/telemetry)]
     TP --> SPB[Spark batch<br/>ringkasan harian · 05:00] -->|Parquet| B
     P[Producer event truk] --> K[[Kafka<br/>truck-events]]
-    K --> SPS[Spark Structured Streaming<br/>window 5 menit + watermark] -->|Parquet + checkpoint| B
+    K --> SPS[Spark Structured Streaming<br/>window 5 menit + watermark] -->|Parquet · load tiap jam| B
     G[Generator shipment<br/>ikut perjalanan GPS · 06:00] -->|CSV| B[(bronze<br/>Postgres + BigQuery)]
     B -->|dbt + seed SLA| S[(silver)] --> Gd[(gold<br/>margin, utilisasi, live status)]
     Gd --> R{{rekonsiliasi<br/>Postgres = BigQuery}}
     Gd --> SS[Superset]
     J[(BigQuery<br/>riwayat job)] -->|07:00| U[(ops<br/>biaya harian)] --> T[Telegram]
+    B -.->|freshness telat| T
 ```
 
 ### v0.6: Full GCP serverless (Fase 6)

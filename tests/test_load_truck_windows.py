@@ -1,5 +1,6 @@
 import json
 
+from loader import load_truck_windows as ltw
 from loader.load_truck_windows import committed_files
 
 
@@ -25,3 +26,39 @@ def test_committed_files_reads_log_not_folder(tmp_path):
 
 def test_committed_files_without_log(tmp_path):
     assert committed_files(str(tmp_path)) == []
+
+def setup(monkeypatch, committed, loaded):
+    calls = {"bronze_checked": 0, "loaded_files": []}
+
+    def fake_loaded():
+        calls["bronze_checked"] += 1
+        return set(loaded)
+
+    monkeypatch.setattr(ltw, "committed_files", lambda sink_dir: list(committed))
+    monkeypatch.setattr(ltw, "_loaded_postgres", fake_loaded)
+    monkeypatch.setattr(ltw, "to_csv", lambda files, sink_dir: (calls["loaded_files"].extend(files) or "x.csv", ["c"], len(files)))
+    monkeypatch.setattr(ltw, "_load_postgres", lambda path, table, cols: len(calls["loaded_files"]))
+    monkeypatch.setattr(ltw.os, "unlink", lambda p: None)
+    return calls
+
+
+def test_without_state_bronze_is_always_checked(monkeypatch):
+    calls = setup(monkeypatch, ["a", "b"], ["a", "b"])
+    assert ltw.load_truck_windows("local") == 0
+    assert calls["bronze_checked"] == 1
+
+
+def test_state_skips_bronze_query_when_sink_has_nothing_new(monkeypatch, tmp_path):
+    calls = setup(monkeypatch, ["a", "b"], ["a"])
+    assert ltw.load_truck_windows("local", state_dir=str(tmp_path)) == 1      # b dimuat, state ditulis
+    assert calls["loaded_files"] == ["b"] and calls["bronze_checked"] == 1
+    assert ltw.load_truck_windows("local", state_dir=str(tmp_path)) == 0      # jam berikutnya: tanpa query
+    assert calls["bronze_checked"] == 1
+
+
+def test_bronze_stays_the_source_of_truth_when_state_is_behind(monkeypatch, tmp_path):
+    (tmp_path / "local.json").write_text('["a"]')
+    calls = setup(monkeypatch, ["a", "b"], ["a", "b"])    # b sudah ada di bronze, state belum tahu
+    assert ltw.load_truck_windows("local", state_dir=str(tmp_path)) == 0
+    assert calls["loaded_files"] == [] and calls["bronze_checked"] == 1
+    assert (tmp_path / "local.json").read_text() == '["a", "b"]'
