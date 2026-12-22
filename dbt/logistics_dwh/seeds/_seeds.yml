@@ -1,0 +1,33 @@
+version: 2
+
+seeds:
+  - name: route_sla
+    description: >
+      Target waktu tempuh per rute (jam, dari angkut sampai tiba). Nilainya p90 transit shipment DELIVERED
+      1 Sep–31 Okt 2026, dibulatkan ke atas per 0,1 jam (query di docs/sla.md). base_hours di master rute tidak dipakai
+      untuk SLA karena tidak menghitung istirahat di rute jauh.
+    config:
+      column_types:
+        route_id: "{{ 'string' if target.type == 'bigquery' else 'varchar(10)' }}"
+        sla_hours: "{{ 'numeric' if target.type == 'bigquery' else 'numeric(6,2)' }}"
+        calibrated_from: date
+        calibrated_to: date
+    columns:
+      - name: route_id
+        tests:
+          - unique
+          - not_null
+          - relationships: {to: ref('stg_routes'), field: route_id}
+      - name: sla_hours
+        tests: [not_null]
+
+  - name: city_coords
+    description: Koordinat titik kota (depo) untuk mendeteksi truk sudah sampai di mart_truck_live_status.
+    config:
+      column_types:
+        city: "{{ 'string' if target.type == 'bigquery' else 'varchar(30)' }}"
+        lat: "{{ 'numeric' if target.type == 'bigquery' else 'numeric(9,6)' }}"
+        lon: "{{ 'numeric' if target.type == 'bigquery' else 'numeric(9,6)' }}"
+    columns:
+      - name: city
+        tests: [unique, not_null]

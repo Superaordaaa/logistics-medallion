@@ -34,6 +34,13 @@ select
         cast({{ dbt.datediff('s.pickup_at', 's.delivered_at', 'minute') }} as {{ dbt.type_numeric() }}) / 60, 2
     )                                                                    as transit_hours,
     r.base_hours,
+    sla.sla_hours,
+    -- telat = sudah sampai dan waktu tempuh melewati target SLA rute (seed route_sla)
+    case
+        when s.status = 'DELIVERED'
+            and {{ dbt.datediff('s.pickup_at', 's.delivered_at', 'minute') }} > sla.sla_hours * 60 then 1
+        else 0
+    end                                                                  as is_late,
     s.revenue,
     s.fuel_cost,
     coalesce(s.toll_cost, r.standard_toll_cost)                          as toll_cost,
@@ -45,6 +52,7 @@ select
     s._loaded_at
 from {{ ref('stg_shipments') }} s
 left join {{ ref('stg_routes') }} r on s.route_id = r.route_id
+left join {{ ref('route_sla') }} sla on s.route_id = sla.route_id
 
 {% if is_incremental() %}
 where s._loaded_at >= (select max(_loaded_at) from {{ this }})

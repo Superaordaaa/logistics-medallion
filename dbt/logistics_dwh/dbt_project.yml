@@ -4,6 +4,7 @@ config-version: 2
 profile: logistics_dwh
 
 model-paths: ["models"]
+seed-paths: ["seeds"]
 macro-paths: ["macros"]
 target-path: target
 clean-targets: [target, dbt_packages]
@@ -20,3 +21,7 @@ models:
     gold:
       +schema: gold
       +materialized: table
+
+seeds:
+  logistics_dwh:
+    +schema: silver
