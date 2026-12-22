@@ -31,6 +31,7 @@ include/loader/           load CSV → bronze (DWH_TARGET=local: Postgres COPY, 
 include/finops/           bq_guard (dry-run), usage (counter + laporan Telegram), cost (hitungan murni, dites di CI), telegram (bot), mirror (ke Postgres)
 include/migration/        backfill bronze ke BigQuery, reconcile gold Postgres vs BigQuery
 dbt/logistics_dwh/        dbt project, profiles.yml punya target local & bq
+infra/                    Terraform Fase 6 (validate saja, belum di-apply; jangan apply tanpa keputusan Audra)
 job/                      image Fase 6 (Cloud Run Jobs): Dockerfile + requirements; entrypoint include/job/run.py
 scripts/                  run_local_batch.py (generate+load tanpa Airflow, juga di-mount ke container), gold_fingerprint.sql
 bi/                       Superset (profile compose `bi`): Dockerfile + psycopg2, config, bootstrap.py (dashboard via REST API)
