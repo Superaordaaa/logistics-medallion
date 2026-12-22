@@ -41,3 +41,9 @@ variable "schedule" {
   type        = string
   default     = "0 6 * * *"
 }
+
+variable "scheduler_paused" {
+  description = "Scheduler dibuat dalam keadaan pause. Set false setelah image di-push dan run manual sukses."
+  type        = bool
+  default     = true
+}

@@ -187,6 +187,7 @@ resource "google_cloud_scheduler_job" "daily" {
   region    = var.region
   schedule  = var.schedule
   time_zone = "Asia/Jakarta"
+  paused    = var.scheduler_paused
 
   http_target {
     http_method = "POST"
