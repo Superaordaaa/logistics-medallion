@@ -9,6 +9,20 @@ jobs:
   pipeline:
     runs-on: ubuntu-latest
     services:
+      # Kafka 1 node (KRaft) untuk rantai streaming Fase 5b
+      kafka:
+        image: apache/kafka:3.8.0
+        ports: ["9092:9092"]
+        env:
+          KAFKA_NODE_ID: 1
+          KAFKA_PROCESS_ROLES: broker,controller
+          KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+          KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092
+          KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+          KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+          KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+          KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+          KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
       postgres:
         image: postgres:16
         env:
@@ -66,6 +80,24 @@ jobs:
           python include/generator/telemetry.py --day 2026-12-01 --end 2026-12-03 --out data/telemetry
           python spark/telemetry_daily.py --src data/telemetry --out data/telemetry_daily --check
           python -m loader.load_telemetry 2026-12-01 2026-12-03 --target local --daily-dir data/telemetry_daily
+
+      # Rantai streaming Fase 5b: producer (1 jam event, secepatnya) → Kafka → Spark Structured Streaming
+      # (availableNow, 500 pesan/batch) → cek kunci jawaban → bronze.raw_truck_window_5m.
+      - name: Streaming (1 jam) → Kafka → Spark → bronze
+        env:
+          PYTHONPATH: include
+          KAFKA_BOOTSTRAP: localhost:9092
+          PYSPARK_SUBMIT_ARGS: --packages org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.3 pyspark-shell
+        # Tanggal hari ini: retensi topic 7 hari dihitung dari timestamp pesan, tanggal lama bisa langsung dihapus Kafka
+        run: |
+          DAY=$(date -u +%F)
+          pip install "confluent-kafka==2.6.1"
+          python -m streaming.admin localhost:9092
+          (cd streaming && PYTHONPATH=../include python producer.py --day $DAY --start 05:00 --end 06:00 --speed 0 --answer-dir ../data/streaming/answer_key)
+          python spark/stream_truck_events.py --bootstrap localhost:9092 --available-now --max-offsets 500 \
+            --out data/streaming/truck_window_5m --checkpoint data/streaming/checkpoints/truck_window_5m
+          python spark/check_stream.py --day $DAY --start 05:00 --end 06:00 --out data/streaming/truck_window_5m
+          python -m loader.load_truck_windows --target local --sink-dir data/streaming/truck_window_5m
 
       - name: dbt build (silver + gold + tests)
         run: dbt build --project-dir $DBT_DIR --profiles-dir $DBT_DIR --target local

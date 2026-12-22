@@ -58,6 +58,24 @@ Retensi topic 7 hari dihitung dari timestamp itu: memutar hari yang sudah lewat 
 Watermark cuma menjamin satu arah: telat < 10 menit pasti dihitung. Yang lebih telat boleh dibuang, tapi watermark baru
 naik di akhir micro-batch, jadi toleransi efektifnya ±10 menit + panjang satu batch (uji pertama: 11 dari 47 dibuang).
 
+Load ke bronze & gold:
+```bash
+docker compose exec airflow-scheduler python -m loader.load_truck_windows --target local   # incremental, aman diulang
+cd dbt/logistics_dwh && dbt build --select stg_truck_window_5m+   # → gold.mart_truck_live_status
+```
+
+### Exactly-once (diuji 22 Des 2026)
+Checkpoint menyimpan `offsets/` (rentang Kafka yang AKAN diproses, ditulis sebelum batch), `commits/` (batch selesai,
+ditulis setelah output aman), dan `state/` (window yang belum selesai + event_id untuk dedupe).
+- Job di-`docker kill` saat `offsets/8` ada tapi `commits/8` belum: folder berisi 32 file Parquet, log `_spark_metadata`
+  cuma mencatat 28. Restart mengulang batch 8 dengan offset yang sama persis (`{"2":6212,"1":3624,"0":5693}`).
+- Tanpa sengaja ada 2 job di 1 checkpoint (script uji lama masih jalan): Spark menghentikan satu dengan
+  `CONCURRENT_STREAM_LOG_UPDATE`, yang lain lanjut.
+- Hasil akhir cocok dengan kunci jawaban (630 window, 0 kurang/lebih). Loader cuma memuat 44 file yang tercatat di log,
+  4 file yatim diabaikan.
+- Pelajaran laptop: sleep atau RAM penuh (DAG `telemetry_daily` 3 GB jalan bersamaan) membuat executor kehilangan
+  kontak dengan driver (`NullPointerException` di heartbeater). Stream lokal cocok untuk belajar, bukan untuk jalan terus.
+
 Contoh event:
 ```json
 {"event_id": "...", "shipment_id": "SHP202612100012", "truck_id": "T007",

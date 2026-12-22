@@ -30,11 +30,12 @@ ap.add_argument("--start", default="05:00")
 ap.add_argument("--end", default="07:00")
 ap.add_argument("--speed", type=float, default=60.0, help="kelipatan waktu nyata; 0 = kirim secepatnya")
 ap.add_argument("--topic", default="truck-events")
+ap.add_argument("--answer-dir", default="/opt/data/streaming/answer_key")
 a = ap.parse_args()
 
 day = dt.date.fromisoformat(a.day)
 schedule, stats = build_schedule(day, dt.time.fromisoformat(a.start), dt.time.fromisoformat(a.end))
-key_path = Path("/opt/data/streaming/answer_key") / f"{a.day}_{a.start.replace(':', '')}-{a.end.replace(':', '')}.json"
+key_path = Path(a.answer_dir) / f"{a.day}_{a.start.replace(':', '')}-{a.end.replace(':', '')}.json"
 key_path.parent.mkdir(parents=True, exist_ok=True)
 # data/streaming dipakai bersama: producer (root) menulis kunci jawaban, Spark (uid 185) menulis output & checkpoint
 key_path.parent.parent.chmod(0o777)
