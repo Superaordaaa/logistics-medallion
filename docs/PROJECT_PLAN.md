@@ -126,12 +126,12 @@ Lihat `streaming/README.md` dan ADR-0005. Jalankan per profile compose biar RAM 
 - [x] Sink micro-batch Parquet (`trigger(processingTime='5 minutes')`) + checkpoint → landing → load job ke `bronze.raw_truck_events`
   (nama akhir `bronze.raw_truck_window_5m`, karena yang disimpan window 5 menit, bukan event mentah. `loader/load_truck_windows.py`
   baca daftar file dari `_spark_metadata`, incremental per `_source_file`, 1 load job per run)
-- [ ] Model gold: posisi terakhir truk, alert truk berhenti lama, SLA keterlambatan
+- [x] Model gold: posisi terakhir truk, alert truk berhenti lama, SLA keterlambatan
   - [x] `mart_truck_live_status`: posisi terakhir + MOVING / STOPPED / STOPPED_LONG (≥ 30 mnt) / PARKED. Dicek ke generator
-    (T006 sampai Merak 05:28:50 → STOPPED_LONG 75 mnt). Belum bisa membedakan istirahat vs sudah sampai (utang data)
-  - [ ] SLA keterlambatan: shipment sudah konsisten dengan GPS (22 Des), tapi truk telemetri rata-rata 60 km/jam
-    sehingga cuma 2 dari 3.176 shipment DELIVERED yang > 1,3 × `base_hours`. Perlu diputuskan dulu: target waktu yang
-    lebih ketat, atau telemetri yang lebih lambat (yang terakhir mengubah hasil Fase 5a)
+    (T006 sampai Merak 05:28:50 → dulu STOPPED_LONG 75 mnt, sejak 22 Des `ARRIVED`)
+  - [x] SLA keterlambatan (22 Des): seed `route_sla` = p90 transit Sep–Okt per rute, `fct_shipment.is_late`;
+    periode uji Nov–Des telat 7,6% (kalibrasi 7,5%). `mart_truck_live_status` + `sla_status`
+    (ON_TRACK/AT_RISK/LATE/ARRIVED/NO_LOAD) dan status `ARRIVED` dari posisi (seed `city_coords`). Detail `docs/sla.md`
 - [x] Uji exactly-once sederhana: matikan job di tengah, nyalakan lagi dari checkpoint, data nggak dobel
   (22 Des: `docker kill` tepat saat `offsets/8` ada tapi `commits/8` belum → 4 file yatim di folder, tidak tercatat di log.
   Restart mengulang batch 8 dengan offset sama. Tanpa sengaja juga 2 job di 1 checkpoint: Spark menolak satu dengan

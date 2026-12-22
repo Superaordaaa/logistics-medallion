@@ -12,7 +12,7 @@ select
     sum(f.direct_margin)                       as direct_margin,
     round(sum(f.direct_margin) / nullif(sum(f.revenue), 0), 4) as margin_pct,
     round(cast(avg(f.transit_hours) as {{ dbt.type_numeric() }}), 1) as avg_transit_hours,
-    sum(case when f.transit_hours > f.base_hours * 1.3 then 1 else 0 end) as late_shipments
+    sum(f.is_late)                             as late_shipments  -- target per rute dari seed route_sla
 from {{ ref('fct_shipment') }} f
 join {{ ref('dim_customer_history') }} c
     on f.customer_id = c.customer_id
