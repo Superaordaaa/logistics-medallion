@@ -48,6 +48,9 @@ Diagram lengkap per fase ada di [docs/architecture/](docs/architecture/), alasan
 
 ![Lineage model dbt](docs/img/dbt_lineage.png)
 
+Warna per layer: coklat = bronze, abu-biru = silver, ungu = seed, kuning = dimensi, oranye = fakta, hijau = mart.
+Gambar ini dibuat dari `manifest.json` oleh `scripts/lineage_mermaid.py`, tanpa node test.
+
 Versi interaktif (lineage, deskripsi, test per kolom): **[superaordaaa.github.io/logistics-medallion](https://superaordaaa.github.io/logistics-medallion/)**, dibangun ulang tiap push ke `main`.
 
 - **SCD2 customer** dibangun dari riwayat bronze, dan mart memakai segment/tier yang berlaku saat order ([ADR-0006](docs/adr/0006-scd2-from-bronze-history.md)).

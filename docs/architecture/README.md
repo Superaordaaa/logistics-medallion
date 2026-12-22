@@ -151,7 +151,7 @@ dbt docs (lineage) di GitHub Pages, runbook backfill/rollback.
 |---|---|---|
 | bronze | `raw_*`, semua kolom teks + `_batch_date`, `_loaded_at`, `_source_file` | Append-only, tanpa transformasi |
 | silver | `stg_*` | 1 baris per business key (versi terakhir), tipe benar, nilai dinormalisasi |
-| gold | `dim_*`, `fct_*`, `mart_*` | Star schema + mart agregat, dites & (nanti) dikunci contract |
+| gold | `dim_*`, `fct_*`, `mart_*` | Star schema + mart agregat, dites & dikunci contract |
 
 ### Star schema gold
 ```mermaid
@@ -221,6 +221,71 @@ erDiagram
 | `dim_customer` | 1 customer (versi terbaru) | Full rebuild |
 | `dim_customer_history` | 1 versi customer (SCD2) | Full rebuild dari riwayat bronze (ADR-0006) |
 | `dim_date` | 1 hari (2026–2027) | Full rebuild |
+
+### Lineage dbt
+Dibuat dari `manifest.json` oleh `python scripts/lineage_mermaid.py` (setelah `dbt docs generate`), tanpa node test.
+Versi interaktif dengan test & deskripsi kolom: [dbt docs](https://superaordaaa.github.io/logistics-medallion/).
+
+<!-- lineage:start -->
+```mermaid
+flowchart LR
+    raw_customers["bronze.raw_customers"]:::bronze
+    raw_routes["bronze.raw_routes"]:::bronze
+    raw_shipments["bronze.raw_shipments"]:::bronze
+    raw_truck_daily["bronze.raw_truck_daily"]:::bronze
+    raw_truck_window_5m["bronze.raw_truck_window_5m"]:::bronze
+    raw_trucks["bronze.raw_trucks"]:::bronze
+    city_coords["city_coords"]:::seed
+    route_sla["route_sla"]:::seed
+    stg_customer_daily["stg_customer_daily"]:::silver
+    stg_customers["stg_customers"]:::silver
+    stg_routes["stg_routes"]:::silver
+    stg_shipments["stg_shipments"]:::silver
+    stg_truck_daily["stg_truck_daily"]:::silver
+    stg_truck_window_5m["stg_truck_window_5m"]:::silver
+    stg_trucks["stg_trucks"]:::silver
+    dim_customer["dim_customer"]:::dim
+    dim_customer_history["dim_customer_history"]:::dim
+    dim_date["dim_date"]:::dim
+    dim_route["dim_route"]:::dim
+    dim_truck["dim_truck"]:::dim
+    fct_shipment["fct_shipment"]:::fct
+    fct_truck_utilization["fct_truck_utilization"]:::fct
+    mart_direct_margin_daily["mart_direct_margin_daily"]:::mart
+    mart_truck_live_status["mart_truck_live_status"]:::mart
+    city_coords --> mart_truck_live_status
+    dim_customer_history --> mart_direct_margin_daily
+    dim_route --> mart_direct_margin_daily
+    dim_route --> mart_truck_live_status
+    dim_truck --> fct_truck_utilization
+    fct_shipment --> fct_truck_utilization
+    fct_shipment --> mart_direct_margin_daily
+    fct_shipment --> mart_truck_live_status
+    raw_customers --> stg_customer_daily
+    raw_customers --> stg_customers
+    raw_routes --> stg_routes
+    raw_shipments --> stg_shipments
+    raw_truck_daily --> stg_truck_daily
+    raw_truck_window_5m --> stg_truck_window_5m
+    raw_trucks --> stg_trucks
+    route_sla --> fct_shipment
+    stg_customer_daily --> dim_customer_history
+    stg_customers --> dim_customer
+    stg_routes --> dim_route
+    stg_routes --> fct_shipment
+    stg_shipments --> fct_shipment
+    stg_truck_daily --> fct_truck_utilization
+    stg_truck_window_5m --> mart_truck_live_status
+    stg_trucks --> dim_truck
+    classDef bronze fill:#f3e3d3,stroke:#a0522d,color:#3b1f0e,stroke-width:1.5px
+    classDef seed fill:#ece6f7,stroke:#6b4fa0,color:#2a1a4a,stroke-width:1.5px
+    classDef silver fill:#e3e8ef,stroke:#5a6b85,color:#1f2a3a,stroke-width:1.5px
+    classDef dim fill:#fbf1cc,stroke:#b8860b,color:#3d2c00,stroke-width:1.5px
+    classDef fct fill:#fde2c4,stroke:#c76a00,color:#3d1f00,stroke-width:1.5px
+    classDef mart fill:#d8f0dc,stroke:#2e7d32,color:#0f2e12,stroke-width:1.5px
+    linkStyle default stroke:#7a8699,stroke-width:1.4px
+```
+<!-- lineage:end -->
 
 ---
 
