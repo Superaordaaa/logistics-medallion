@@ -22,16 +22,19 @@ with w as (
 ranked as (
     select
         w.*,
-        row_number() over (partition by truck_id order by window_start desc) as rn
+        row_number() over (partition by w.truck_id order by w.window_start desc) as rn
     from w
 ),
 
 latest as (
-    select * from ranked where rn = 1
+    select * from ranked
+    where rn = 1
 ),
 
 last_moving as (
-    select w.truck_id, max(w.window_end) as last_moving_window_end
+    select
+        w.truck_id,
+        max(w.window_end) as last_moving_window_end
     from w
     inner join latest as l
         on w.truck_id = l.truck_id and w.window_date = l.window_date
@@ -46,8 +49,8 @@ load_today as (
         f.route_id,
         -- BigQuery: pickup_at DATETIME, waktu stream TIMESTAMP → samakan tipenya
         cast(min(f.pickup_at) as {{ dbt.type_timestamp() }}) as pickup_at,
-        min(f.sla_hours)  as sla_hours,
-        count(*)          as shipments
+        min(f.sla_hours) as sla_hours,
+        count(*) as shipments
     from {{ ref('fct_shipment') }} as f
     inner join latest as l
         on f.truck_id = l.truck_id and cast(f.pickup_at as date) = l.window_date
@@ -57,7 +60,9 @@ load_today as (
 
 -- rute tetap truk (generator: 1 rute per truk), dari shipment terakhirnya; dipakai juga saat pulang kosong
 home_route as (
-    select truck_id, max(route_id) as route_id
+    select
+        truck_id,
+        max(route_id) as route_id
     from {{ ref('fct_shipment') }}
     group by truck_id
 ),
@@ -75,18 +80,21 @@ base as (
         t.pickup_at,
         t.shipments,
         -- dbt.dateadd di BigQuery selalu menghasilkan DATETIME → cast lagi ke timestamp
-        cast({{ dbt.dateadd('minute', 'cast(t.sla_hours * 60 as ' ~ dbt.type_int() ~ ')', 't.pickup_at') }}
-            as {{ dbt.type_timestamp() }})                    as sla_due_at,
+        cast(
+            {{ dbt.dateadd('minute', 'cast(t.sla_hours * 60 as ' ~ dbt.type_int() ~ ')', 't.pickup_at') }}
+            as {{ dbt.type_timestamp() }}
+        ) as sla_due_at,
         a.as_of_ts,
         -- muatan selalu arah berangkat → tujuan = kota tujuan rute
-        abs(l.last_lat - cd.lat) + abs(l.last_lon - cd.lon)   as dist_to_dest,
-        abs(co.lat - cd.lat) + abs(co.lon - cd.lon)           as dist_route,
+        abs(l.last_lat - cd.lat) + abs(l.last_lon - cd.lon) as dist_to_dest,
+        abs(co.lat - cd.lat) + abs(co.lon - cd.lon) as dist_route,
         case
             when abs(l.last_lat - cd.lat) <= 0.02 and abs(l.last_lon - cd.lon) <= 0.02 then 1
-            when t.route_id is null and abs(l.last_lat - co.lat) <= 0.02 and abs(l.last_lon - co.lon) <= 0.02
+            when
+                t.route_id is null and abs(l.last_lat - co.lat) <= 0.02 and abs(l.last_lon - co.lon) <= 0.02
                 and m.last_moving_window_end is not null then 1    -- pulang kosong, sudah di kota asal rute
             else 0
-        end                                                   as is_arrived
+        end as is_arrived
     from latest as l
     left join last_moving as m on l.truck_id = m.truck_id
     left join load_today as t on l.truck_id = t.truck_id
@@ -103,32 +111,34 @@ select
     last_event_ts,
     last_lat,
     last_lon,
-    window_start                                    as last_window_start,
+    window_start as last_window_start,
     last_moving_window_end,
     case
         when moving_pings > 0 then 0
         when last_moving_window_end is null then null
         else {{ dbt.datediff('last_moving_window_end', 'window_end', 'minute') }}
-    end                                             as stopped_minutes,
+    end as stopped_minutes,
     case
         when moving_pings > 0 then 'MOVING'
         when last_moving_window_end is null then 'PARKED'
         when is_arrived = 1 then 'ARRIVED'
-        when {{ dbt.datediff('last_moving_window_end', 'window_end', 'minute') }} >= 30 then 'STOPPED_LONG'
+        when {{ dbt.datediff('last_moving_window_end', 'window_end', 'minute') }} >= 30 then 'STOPPED_LONG'  -- noqa: LT05
         else 'STOPPED'
-    end                                             as status,
+    end as status,
     route_id,
-    coalesce(shipments, 0)                          as shipments,
+    coalesce(shipments, 0) as shipments,
     pickup_at,
     sla_due_at,
     case
         when shipments is null then 'NO_LOAD'
         when is_arrived = 1 then 'ARRIVED'
         when as_of_ts > sla_due_at then 'LATE'
-        when cast({{ dbt.dateadd('minute', 'cast(distance_km * dist_to_dest / dist_route as ' ~ dbt.type_int() ~ ')',
+        when
+            cast({{ dbt.dateadd('minute', 'cast(distance_km * dist_to_dest / dist_route as ' ~ dbt.type_int() ~ ')',
                                  'as_of_ts') }} as {{ dbt.type_timestamp() }})
             > sla_due_at then 'AT_RISK'   -- km / 60 km/jam x 60 = menit
         else 'ON_TRACK'
-    end                                             as sla_status,
-    {{ dbt.datediff('last_event_ts', 'as_of_ts', 'minute') }} as data_lag_minutes  -- truk yang sinyalnya tertinggal
+    end as sla_status,
+    -- truk yang sinyalnya tertinggal
+    {{ dbt.datediff('last_event_ts', 'as_of_ts', 'minute') }} as data_lag_minutes  -- noqa: LT05
 from base

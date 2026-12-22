@@ -14,5 +14,9 @@ target = local
 [sqlfluff:rules:capitalisation.keywords]
 capitalisation_policy = lower
 
-[sqlfluff:layout:type:alias_expression]
-spacing_before = align
+# nama kolom dim_date yang sudah dipakai dashboard; mengganti nama = memutus Superset/Looker
+[sqlfluff:rules:references.keywords]
+ignore_words = year,quarter,month
+
+# LT05 mengukur SQL hasil render: macro dbt.datediff/dateadd di Postgres jadi ekspresi panjang di satu baris.
+# Baris seperti itu ditandai `-- noqa: LT05`, baris biasa tetap dibatasi 120.

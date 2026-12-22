@@ -121,8 +121,7 @@ jobs:
           cat before.txt
           diff before.txt after.txt && echo "Idempotent ✅"
 
-      - name: SQL lint (belum blocking)
-        continue-on-error: true
+      - name: SQL lint
         run: sqlfluff lint $DBT_DIR/models
 
   # Fase 6: Terraform cuma dicek (tanpa akun GCP, tanpa apply)
