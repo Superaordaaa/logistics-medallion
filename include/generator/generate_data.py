@@ -6,7 +6,9 @@ Sengaja ada data "kotor" supaya layer silver ada kerjaannya:
   - shipment D-3..D muncul lagi dengan status terbaru (perlu dedupe ambil yang terakhir)
   - ~1% baris duplikat persis dalam satu batch
   - casing/spasi status & nama kota nggak konsisten
-  - toll_cost kadang kosong
+  - toll_cost kadang kosong (hanya di perjalanan yang membawa 1 shipment)
+Shipment mengikuti telemetri (generator/telemetry.py): hanya di perjalanan arah berangkat, total berat <= kapasitas,
+biaya perjalanan dibagi per porsi berat. Arah pulang jalan kosong.
   - beberapa customer ganti tier/kota/segment di tanggal tertentu (bahan SCD2)
 """
 from __future__ import annotations
@@ -17,21 +19,11 @@ import datetime as dt
 import random
 from pathlib import Path
 
+from generator.fleet import ROUTES  # noqa: F401  (dipakai juga lewat generate_data.ROUTES)
+
 SEGMENTS = ["FMCG", "Automotive", "Retail", "Manufacturing", "E-commerce"]
 TIER_RATE_PER_KM = {"A": 5500, "B": 6500, "C": 7500}  # IDR per km per trip
 TRUCK_TYPES = [("CDD", 4), ("Fuso", 8), ("Tronton", 15), ("Wingbox", 20)]
-
-# route_id, origin, destination, distance_km, toll_idr, base_hours
-ROUTES = [
-    ("R01", "Jakarta", "Surabaya", 780, 950000, 14),
-    ("R02", "Jakarta", "Bandung", 150, 180000, 4),
-    ("R03", "Jakarta", "Semarang", 450, 520000, 8),
-    ("R04", "Jakarta", "Yogyakarta", 560, 610000, 10),
-    ("R05", "Surabaya", "Malang", 95, 60000, 2.5),
-    ("R06", "Jakarta", "Merak", 120, 110000, 3),
-    ("R07", "Cikarang", "Cirebon", 190, 230000, 4),
-    ("R08", "Semarang", "Solo", 100, 90000, 2),
-]
 
 DIESEL_PRICE = 6800        # IDR / liter
 KM_PER_LITER = 3.0
@@ -123,59 +115,120 @@ def master_routes(batch_date: dt.date) -> list[dict]:
     return rows
 
 
-def _shipments_for_order_date(order_date: dt.date, as_of: dt.date) -> list[dict]:
-    """Shipment yang di-order di order_date, dengan status per tanggal as_of."""
-    r = _rng("ship", order_date)
-    as_of_end = dt.datetime.combine(as_of, dt.time(23, 0))
+def truck_capacity_kg(truck_no: int) -> int:
+    """Kapasitas truk ke-n, sama dengan master_trucks (undian pertama rng "truck")."""
+    return _rng("truck", truck_no).choice(TRUCK_TYPES)[1] * 1000
+
+
+def trip_shipments(truck_no: int, trip_day: dt.date) -> list[dict]:
+    """Shipment yang diangkut satu perjalanan arah berangkat (nilai bersih, belum dikotori).
+
+    Mengikuti telemetri: truk, rute, jam angkut & sampai diambil dari trip_window.
+    Arah pulang jalan kosong, truk libur tidak membawa apa pun.
+    Total berat <= kapasitas truk. Biaya perjalanan (BBM, tol, sopir) dibagi ke shipment menurut porsi berat,
+    jadi jumlahnya sama persis dengan biaya satu perjalanan. Shipment batal tidak ikut diangkut dan tidak menanggung biaya.
+    """
+    from generator.telemetry import day_start, has_trip, trip_window
+
+    truck_id = f"T{truck_no:03d}"
+    if not has_trip(truck_id, trip_day) or day_start(truck_id, trip_day)[1] % 2:
+        return []
+    trip = trip_window(truck_id, trip_day)
+    rid, _, _, km, toll, _ = next(x for x in ROUTES if x[0] == trip.route_id)
+    r = _rng("load", truck_id, trip_day)
+
+    n = r.choice([1, 1, 2, 2, 3, 4])
+    cap = truck_capacity_kg(truck_no)
+    load = cap * r.uniform(0.55, 1.0)
+    parts = [r.uniform(1, 3) for _ in range(n)]
+    weights = [max(300, int(load * p / sum(parts))) for p in parts]
+    weights[-1] -= max(0, sum(weights) - cap)
+
+    transit_h = (trip.arrive_at - trip.depart_at).total_seconds() / 3600
+    trip_cost = {
+        "fuel_cost": round(km / KM_PER_LITER * DIESEL_PRICE * r.uniform(0.95, 1.1)),
+        "toll_cost": toll,
+        "driver_cost": round(transit_h * DRIVER_ALLOWANCE_PER_HOUR),
+    }
+
     rows = []
-    for i in range(1, r.randint(150, 250) + 1):
-        rid, _, _, km, toll, base_hrs = r.choice(ROUTES)
-        cust_id = f"C{r.randint(1, 40):03d}"
-        tier = customer_attrs(int(cust_id[1:]), order_date)["tier"]  # tier yang berlaku saat order
-        truck_id = f"T{r.randint(1, 30):03d}"
-        weight_kg = r.randint(500, 18000)
-
-        pickup_at = dt.datetime.combine(order_date, dt.time(r.randint(6, 20), r.choice([0, 15, 30, 45])))
-        transit_h = base_hrs * r.uniform(0.9, 1.5)
-        delivered_at = pickup_at + dt.timedelta(hours=transit_h)
-        cancelled = r.random() < 0.03
-
-        revenue = round(km * TIER_RATE_PER_KM[tier] * (1 + weight_kg / 40000))
-        fuel_cost = round(km / KM_PER_LITER * DIESEL_PRICE * r.uniform(0.95, 1.1))
-        driver_cost = round(transit_h * DRIVER_ALLOWANCE_PER_HOUR)
-
+    cancelled_extra = r.random() < 0.07
+    for k in range(n + cancelled_extra):
+        cancelled = k == n
+        weight = r.randint(500, cap) if cancelled else weights[k]
+        created_at = trip.depart_at - dt.timedelta(minutes=r.randint(3 * 60, 48 * 60))
+        cust_no = r.randint(1, 40)
+        tier = customer_attrs(cust_no, created_at.date())["tier"]  # tier yang berlaku saat order
         if cancelled:
-            status, updated, delivered_str = "CANCELLED", pickup_at - dt.timedelta(hours=2), ""
-        elif delivered_at <= as_of_end:
-            status, updated, delivered_str = "DELIVERED", delivered_at, delivered_at.strftime("%Y-%m-%d %H:%M:%S")
-        elif pickup_at <= as_of_end:
-            status, updated, delivered_str = "IN_TRANSIT", pickup_at, ""
+            costs = {c: 0 for c in trip_cost}
         else:
-            status, updated, delivered_str = "CREATED", pickup_at - dt.timedelta(hours=3), ""
-
+            # porsi berat; shipment terakhir menampung sisa pembulatan
+            costs = {c: (v - sum(int(v * w / sum(weights)) for w in weights[:-1]) if k == n - 1
+                         else int(v * weight / sum(weights)))
+                     for c, v in trip_cost.items()}
         rows.append({
-            "shipment_id": f"SHP{order_date:%Y%m%d}{i:04d}",
-            "order_date": order_date.isoformat(),
-            "customer_id": cust_id,
+            "shipment_id": f"SHP{trip_day:%Y%m%d}{truck_no:02d}{k + 1:02d}",
+            "created_at": created_at,
+            "customer_id": f"C{cust_no:03d}",
             "truck_id": truck_id,
             "route_id": rid,
-            "weight_kg": str(weight_kg),
-            "status": _messy(_rng("st", order_date, i, as_of), status),
-            "pickup_at": pickup_at.strftime("%Y-%m-%d %H:%M:%S"),
-            "delivered_at": delivered_str,
-            "revenue": str(revenue),
-            "fuel_cost": str(fuel_cost),
-            "toll_cost": "" if _rng("toll", order_date, i).random() < 0.02 else str(toll),
-            "driver_cost": str(driver_cost),
-            "status_updated_at": min(updated, as_of_end).strftime("%Y-%m-%d %H:%M:%S"),
+            "weight_kg": weight,
+            "cancelled": cancelled,
+            "pickup_at": trip.depart_at,
+            "delivered_at": trip.arrive_at,
+            "revenue": round(km * TIER_RATE_PER_KM[tier] * (1 + weight / 40000)),
+            "single_load": n == 1,
+            **costs,
         })
     return rows
 
 
+def _shipment_row(x: dict, as_of: dt.date) -> dict:
+    """Satu shipment dengan status per akhir tanggal as_of, dalam bentuk CSV yang sengaja kotor."""
+    as_of_end = dt.datetime.combine(as_of, dt.time(23, 0))
+    if x["cancelled"]:
+        status, updated = "CANCELLED", x["created_at"] + dt.timedelta(hours=1)
+    elif x["delivered_at"] <= as_of_end:
+        status, updated = "DELIVERED", x["delivered_at"]
+    elif x["pickup_at"] <= as_of_end:
+        status, updated = "IN_TRANSIT", x["pickup_at"]
+    else:
+        status, updated = "CREATED", x["created_at"]
+    sid = x["shipment_id"]
+    # toll kosong hanya di perjalanan 1 shipment, karena silver mengisinya dengan tarif tol penuh rute
+    toll_blank = x["single_load"] and not x["cancelled"] and _rng("toll", sid).random() < 0.05
+    return {
+        "shipment_id": sid,
+        "order_date": x["created_at"].date().isoformat(),
+        "customer_id": x["customer_id"],
+        "truck_id": x["truck_id"],
+        "route_id": x["route_id"],
+        "weight_kg": str(x["weight_kg"]),
+        "status": _messy(_rng("st", sid, as_of), status),
+        "pickup_at": x["pickup_at"].strftime("%Y-%m-%d %H:%M:%S"),
+        "delivered_at": x["delivered_at"].strftime("%Y-%m-%d %H:%M:%S") if status == "DELIVERED" else "",
+        "revenue": str(x["revenue"]),
+        "fuel_cost": str(x["fuel_cost"]),
+        "toll_cost": "" if toll_blank else str(x["toll_cost"]),
+        "driver_cost": str(x["driver_cost"]),
+        "status_updated_at": min(updated, as_of_end).strftime("%Y-%m-%d %H:%M:%S"),
+    }
+
+
 def shipments(batch_date: dt.date, lookback_days: int = 3) -> list[dict]:
+    """Shipment yang di-order D-lookback..D dan sudah dibuat sebelum batch ditutup (D 23:00), status per D.
+
+    Order dibuat 3–48 jam sebelum berangkat, jadi perjalanannya ada di D-lookback..D+2.
+    """
+    as_of_end = dt.datetime.combine(batch_date, dt.time(23, 0))
+    first = batch_date - dt.timedelta(days=lookback_days)
     rows: list[dict] = []
-    for back in range(lookback_days, -1, -1):
-        rows += _shipments_for_order_date(batch_date - dt.timedelta(days=back), batch_date)
+    for d in range(-lookback_days, 3):
+        trip_day = batch_date + dt.timedelta(days=d)
+        for truck_no in range(1, 31):
+            for x in trip_shipments(truck_no, trip_day):
+                if first <= x["created_at"].date() and x["created_at"] <= as_of_end:
+                    rows.append(_shipment_row(x, batch_date))
     dup_rng = _rng("dups", batch_date)
     rows += [dict(x) for x in dup_rng.sample(rows, k=max(1, len(rows) // 100))]
     dup_rng.shuffle(rows)
