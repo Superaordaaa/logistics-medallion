@@ -3,7 +3,7 @@
 **Status:** Proposed · **Tanggal:** 2026-12-14
 
 ## Konteks
-Data shipment cuma ribuan baris per hari. dbt + SQL (Postgres/BigQuery) lebih sederhana,
+Data shipment cuma ribuan baris per hari (sejak 22 Des 2026 malah ±115 baris bronze, ±29 shipment per hari). dbt + SQL (Postgres/BigQuery) lebih sederhana,
 lebih murah, dan lebih mudah dites untuk ukuran ini. Telemetri GPS truk lain cerita:
 ping per menit × puluhan truk × berbulan-bulan = puluhan sampai ratusan juta baris,
 plus event real-time dari Kafka yang butuh windowing, watermark, dan checkpoint.

@@ -9,6 +9,7 @@ dengan budget **Rp0**.
 > Semua data **fiktif**, dibuat oleh generator di repo ini.
 
 ![Dashboard Direct Margin di Superset](docs/img/superset_direct_margin.png)
+*Screenshot 14 Des 2026, dari generator shipment lama (±200 shipment/hari). Sejak 22 Des shipment mengikuti GPS truk, ±29/hari.*
 
 **Stack:** Python · Airflow 2.10 · dbt 1.9 · Postgres 16 · BigQuery (sandbox) · Superset 4.1 · Docker Compose · GitHub Actions
 
@@ -49,6 +50,7 @@ Diagram lengkap per fase ada di [docs/architecture/](docs/architecture/), alasan
 ### Kinerja per rute
 
 ![Tabel kinerja per rute](docs/img/superset_rute.png)
+*Screenshot 14 Des 2026, dari generator shipment lama (±200 shipment/hari). Sejak 22 Des shipment mengikuti GPS truk, ±29/hari.*
 
 Margin %, late rate, dan rata-rata transit dihitung `SUM(...)/SUM(...)`, bukan rata-rata dari rasio per baris
 (yang hasilnya salah begitu di-group per segment atau rute). Mart hanya menghitung shipment `DELIVERED`, jadi 1–2 hari terakhir di

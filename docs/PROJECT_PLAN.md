@@ -148,7 +148,8 @@ Lihat `streaming/README.md` dan ADR-0005. Jalankan per profile compose biar RAM 
 sekarang mengikuti telemetri. Shipment hanya ada di perjalanan arah berangkat truk itu (rute & jam angkut/sampai = GPS),
 total berat ≤ kapasitas, biaya perjalanan dibagi per porsi berat, arah pulang jalan kosong. Telemetri tidak berubah
 (Parquet hasil generate ulang identik dengan yang lama). Cek Sep–21 Des: 0 shipment di truk libur (dulu 491 truk-hari),
-0 beda rute/jam, 0 lewat kapasitas. Volume turun dari ±200 ke ±29 shipment/hari (keputusan Audra: opsi A, pulang kosong).
+0 beda rute/jam, 0 lewat kapasitas. Revenue juga dibagi per porsi berat (tarif per trip), jadi margin
+tetap ±35% (generator lama 33%; versi pertama yang lupa membagi revenue sempat 67%). Volume turun dari ±200 ke ±29 shipment/hari (keputusan Audra: opsi A, pulang kosong).
 `fct_truck_utilization` sekarang punya `shipments`, `load_kg`, `load_factor`, `empty_km`, `revenue`, `direct_margin`
 (test `assert_shipments_match_telemetry`). Bronze `raw_shipments` di-reset & di-backfill ulang di kedua target;
 reconcile 9 tabel 0 beda; fingerprint sama setelah re-run batch dan setelah full-refresh.

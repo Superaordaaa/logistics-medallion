@@ -126,7 +126,10 @@ def trip_shipments(truck_no: int, trip_day: dt.date) -> list[dict]:
     Mengikuti telemetri: truk, rute, jam angkut & sampai diambil dari trip_window.
     Arah pulang jalan kosong, truk libur tidak membawa apa pun.
     Total berat <= kapasitas truk. Biaya perjalanan (BBM, tol, sopir) dibagi ke shipment menurut porsi berat,
-    jadi jumlahnya sama persis dengan biaya satu perjalanan. Shipment batal tidak ikut diangkut dan tidak menanggung biaya.
+    jadi jumlahnya sama persis dengan biaya satu perjalanan. Revenue juga: tarif satu perjalanan (TIER_RATE_PER_KM,
+    per km per trip) dibagi per porsi berat, dengan tier customer masing-masing. Tanpa itu, 3 shipment di 1 truk membayar
+    3x tarif trip sementara biayanya 1x, dan margin naik dari ±33% ke ±67%.
+    Shipment batal tidak ikut diangkut dan tidak menanggung biaya.
     """
     from generator.telemetry import day_start, has_trip, trip_window
 
@@ -156,6 +159,7 @@ def trip_shipments(truck_no: int, trip_day: dt.date) -> list[dict]:
     for k in range(n + cancelled_extra):
         cancelled = k == n
         weight = r.randint(500, cap) if cancelled else weights[k]
+        load_kg = weight if cancelled else sum(weights)   # shipment batal dihitung seolah diangkut sendirian
         created_at = trip.depart_at - dt.timedelta(minutes=r.randint(3 * 60, 48 * 60))
         cust_no = r.randint(1, 40)
         tier = customer_attrs(cust_no, created_at.date())["tier"]  # tier yang berlaku saat order
@@ -176,7 +180,7 @@ def trip_shipments(truck_no: int, trip_day: dt.date) -> list[dict]:
             "cancelled": cancelled,
             "pickup_at": trip.depart_at,
             "delivered_at": trip.arrive_at,
-            "revenue": round(km * TIER_RATE_PER_KM[tier] * (1 + weight / 40000)),
+            "revenue": round(km * TIER_RATE_PER_KM[tier] * (1 + load_kg / 40000) * weight / load_kg),
             "single_load": n == 1,
             **costs,
         })

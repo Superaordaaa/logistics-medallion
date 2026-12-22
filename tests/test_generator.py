@@ -68,10 +68,13 @@ def test_shipment_revenue_uses_tier_at_order_date():
     rates = {}
     for d in range(1, 31):
         for n in range(1, 31):
-            for x in g.trip_shipments(n, dt.date(2026, 10, d)):
-                if x["customer_id"] == "C005":
+            trip = g.trip_shipments(n, dt.date(2026, 10, d))
+            load = sum(x["weight_kg"] for x in trip if not x["cancelled"])
+            for x in trip:
+                if x["customer_id"] == "C005" and not x["cancelled"]:
                     km = next(r[3] for r in g.ROUTES if r[0] == x["route_id"])
-                    rates[x["created_at"].date()] = round(x["revenue"] / (km * (1 + x["weight_kg"] / 40000)))
+                    fare = km * (1 + load / 40000) * x["weight_kg"] / load
+                    rates[x["created_at"].date()] = round(x["revenue"] / fare)
     assert {v for k, v in rates.items() if k < dt.date(2026, 10, 15)} == {g.TIER_RATE_PER_KM["C"]}
     assert {v for k, v in rates.items() if k >= dt.date(2026, 10, 15)} == {g.TIER_RATE_PER_KM["B"]}
 
@@ -107,6 +110,10 @@ def test_trip_load_within_capacity_and_costs_add_up():
             km = next(r[3] for r in g.ROUTES if r[0] == carried[0]["route_id"])
             toll = next(r[4] for r in g.ROUTES if r[0] == carried[0]["route_id"])
             assert sum(x["toll_cost"] for x in carried) == toll
+            # tarif trip dibagi per porsi berat: kalau semua tier sama, total revenue = 1x tarif perjalanan
+            load = sum(x["weight_kg"] for x in carried)
+            fare = km * (1 + load / 40000)
+            assert sum(x["revenue"] for x in carried) <= fare * max(g.TIER_RATE_PER_KM.values()) + len(carried)
             fuel = sum(x["fuel_cost"] for x in carried)
             assert 0.95 * km / g.KM_PER_LITER * g.DIESEL_PRICE - 1 <= fuel <= 1.1 * km / g.KM_PER_LITER * g.DIESEL_PRICE + 1
 
