@@ -220,6 +220,11 @@ Sisa:
   `diff`. Kasus ini lebih keras dari idempotency hari ke-4. Dicoba dulu di laptop dengan rerun 19 Des setelah 21 Des:
   sama, fingerprint tetap `a616b03d9dea`)
 - [ ] Observability: SLA per tabel, alert Telegram kalau freshness `warn`/`error`, metrik run DAG ke Prometheus/Grafana
+  (22 Des, sebagian: **alert Telegram freshness selesai.** Task `source_freshness` → `freshness_alert` per target di DAG
+  `logistics_medallion`; logika di `include/monitoring/freshness.py` (3 unit test), bot & token yang sama dengan laporan
+  biaya. Stream manual diberi `meta: {alert: false}` supaya alert nggak bunyi tiap hari. Dicoba lewat
+  `airflow tasks test` di local & bq: semua segar, tidak ada pesan. Biaya BigQuery: 6 query `max(_loaded_at)` per hari,
+  taksiran ±60 MB ditagih/hari karena minimum 10 MB per tabel. Sisa: SLA per tabel, metrik DAG ke Prometheus/Grafana)
 - [ ] Silver incremental by `_batch_date` (biar nggak scan bronze penuh, lihat ADR-0001)
   (22 Des: **diukur, ditunda.** Filter tidak mengurangi bytes BigQuery maupun buffer Postgres selama bronze tidak
   dipartisi; angka & syarat di ADR-0001. Dikerjakan setelah ada billing + partition)
