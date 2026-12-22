@@ -163,7 +163,7 @@ Persiapan (masih gratis, sebelum daftar trial):
   muat di jatah gratis Artifact Registry 0,5 GB, tapi cuma 2 versi → hapus image lama tiap push)
 - [x] `infra/` Terraform: GCS bucket landing, dataset BigQuery, Artifact Registry, Cloud Run Jobs,
       Cloud Scheduler, Workflows, service account + IAM minimal, budget alert
-  (22 Des: ditulis, `terraform validate` lolos lokal (CI job `infra` ditambahkan), **belum pernah di-apply**.
+  (22 Des: ditulis, `terraform fmt` + `validate` lolos lokal dan di CI job `infra` (PR #10), **belum pernah di-apply**.
   us-central1, bucket hapus otomatis 30 hari, Artifact Registry simpan 2 versi (jatah 0,5 GB), 3 SA per peran,
   workflow menghitung tanggal batch sekali untuk 3 langkah, dbt pakai selector `daily_batch` (tanpa turunan
   telemetri/stream sampai bronze-nya ada di cloud), budget USD 1. Satu binding (`run.viewer` untuk polling
