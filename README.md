@@ -21,7 +21,7 @@ dengan budget **Rp0**.
 | 4 | Optimasi BigQuery: partition/cluster diukur | ✅ Selesai |
 | 5 | Spark batch (telemetri GPS) + Kafka & Structured Streaming | ✅ Selesai |
 | 6 | Full GCP serverless (Cloud Run Jobs, Workflows, Terraform) | 🟡 Kode siap & lolos CI, belum di-deploy (butuh billing) |
-| 7 | Production-grade: contracts, lint blocking, runbook, dbt docs publik, alert | 🟡 Berjalan (alert menyusul) |
+| 7 | Production-grade: contracts, lint blocking, runbook, dbt docs publik, alert freshness | 🟡 Berjalan (metrik Grafana menyusul) |
 
 Detail tiap fase: [docs/PROJECT_PLAN.md](docs/PROJECT_PLAN.md)
 
@@ -30,7 +30,8 @@ Detail tiap fase: [docs/PROJECT_PLAN.md](docs/PROJECT_PLAN.md)
 ![Arsitektur pipeline saat ini](docs/img/arsitektur.png)
 
 Airflow menjalankan semuanya tiap hari: Spark telemetri jam 05:00, pipeline jam 06:00, laporan biaya jam 07:00 WIB.
-Streaming (Kafka → Spark) masih dijalankan manual dan di CI.
+Streaming (Kafka → Spark) masih dijalankan manual dan di CI. Setelah tiap build, `dbt source freshness` dicek; kalau bronze telat
+(warn/error), alert masuk Telegram.
 Pipeline yang sama bisa jalan di Postgres dan BigQuery. Default repo ini Postgres saja; mode paralel dinyalakan lewat `DWH_TARGETS`.
 Diagram lengkap per fase ada di [docs/architecture/](docs/architecture/), alasan di balik tiap keputusan ada di [docs/adr/](docs/adr/).
 
@@ -213,6 +214,7 @@ dags/               logistics_medallion, bq_cost_monitor, telemetry_daily (Spark
 include/generator/  data generator, deterministik per tanggal, sengaja ada data kotor; telemetri GPS
 include/loader/     load CSV/Parquet ke bronze, Postgres (COPY) atau BigQuery (load job)
 include/finops/     guard dry-run, counter, bot Telegram, salinan ke Postgres
+include/monitoring/ alert Telegram kalau bronze telat (hasil dbt source freshness)
 include/migration/  backfill bronze ke BigQuery, rekonsiliasi dengan Postgres
 include/job/        entrypoint image Cloud Run (generate | load | dbt), landing lokal atau GCS
 dbt/logistics_dwh/  profiles.yml (target local & bq), macros portable, models silver/gold, seeds SLA

@@ -83,6 +83,13 @@ jobs:
 
       # Rantai streaming Fase 5b: producer (1 jam event, secepatnya) → Kafka → Spark Structured Streaming
       # (availableNow, 500 pesan/batch) → cek kunci jawaban → bronze.raw_truck_window_5m.
+      # Paket spark-sql-kafka dari Maven Central: di-cache, supaya gangguan Maven (pernah 22 Des) nggak bikin CI merah
+      - name: Cache paket Spark (Ivy)
+        uses: actions/cache@v4
+        with:
+          path: ~/.ivy2
+          key: ivy-spark-sql-kafka-3.5.3
+
       - name: Streaming (1 jam) → Kafka → Spark → bronze
         env:
           PYTHONPATH: include

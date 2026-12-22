@@ -26,6 +26,10 @@ docker compose exec airflow-scheduler bash -c \
   "cd /opt/airflow/dbt/logistics_dwh && /opt/dbt_venv/bin/dbt source freshness --profiles-dir . --target local"
 ```
 
+Alert otomatis: task `source_freshness` → `freshness_alert` di DAG `logistics_medallion` mengirim Telegram kalau ada
+source bronze berstatus warn (> 26 jam) atau error (> 50 jam). `raw_truck_window_5m` diberi `meta: {alert: false}`
+karena stream cuma jalan kalau dinyalakan manual.
+
 **Tanggal batch vs logical date.** DAG `logistics_medallion` jalan 06:00 WIB dan memproses tanggal WIB awal interval:
 
 | Logical date (UTC) di Airflow | Batch | Jalan pada |

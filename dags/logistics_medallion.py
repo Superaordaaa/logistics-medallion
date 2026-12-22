@@ -1,4 +1,4 @@
-"""Daily batch: generate -> bronze -> dbt build (silver + gold).
+"""Daily batch: generate -> bronze -> dbt build (silver + gold) -> source freshness -> alert Telegram kalau telat.
 
 Target ditentukan env DWH_TARGETS di .env (kosong = DWH_TARGET):
   local      Postgres saja
@@ -18,6 +18,7 @@ from airflow.utils.task_group import TaskGroup
 from generator.generate_data import generate_batch
 from loader.load_bronze import load_file
 from migration.reconcile import reconcile
+from monitoring.freshness import check as freshness_alert
 
 ENTITIES = ["customers", "trucks", "routes", "shipments"]
 TARGETS = [t.strip() for t in (os.getenv("DWH_TARGETS") or os.getenv("DWH_TARGET", "local")).split(",")]
@@ -46,7 +47,23 @@ def build_target(target: str, upstream: PythonOperator) -> BashOperator:
         ),
         append_env=True,
     )
-    upstream >> loads >> dbt_build
+    # freshness gagal (error) = task merah; alert tetap dikirim lewat trigger_rule all_done
+    freshness = BashOperator(
+        task_id="source_freshness",
+        bash_command=(
+            f"cd {DBT_DIR} && {DBT_BIN} source freshness --profiles-dir {DBT_DIR} "
+            f"--target {target} --target-path target/{target}"
+        ),
+        append_env=True,
+        retries=0,
+    )
+    alert = PythonOperator(
+        task_id="freshness_alert",
+        python_callable=freshness_alert,
+        op_kwargs={"target_dir": f"{DBT_DIR}/target/{target}", "target": target},
+        trigger_rule="all_done",
+    )
+    upstream >> loads >> dbt_build >> freshness >> alert
     return dbt_build
 
 
