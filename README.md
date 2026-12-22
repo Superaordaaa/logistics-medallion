@@ -130,7 +130,7 @@ Detail: [streaming/README.md](streaming/README.md)
 
 Unit test → load 3 hari → dbt build + test → freshness → incremental → **idempotency check**: batch yang sama dijalankan ulang,
 dan fingerprint gold harus identik. Ada juga 1 jam streaming Kafka → Spark → bronze, dan `terraform validate` untuk `infra/`.
-SQL lint sudah jalan tapi belum blocking.
+SQL lint (`sqlfluff`) blocking: model yang nggak rapi bikin CI merah.
 
 ## Data kotor yang sengaja dibuat
 | Masalah | Ditangani di |
