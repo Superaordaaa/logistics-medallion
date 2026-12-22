@@ -51,6 +51,17 @@ models:
       - name: route_id
         tests: [unique, not_null]
 
+  - name: mart_truck_live_status
+    description: >
+      1 baris per truk: posisi terakhir dan status dari stream 5 menit (Fase 5b).
+      STOPPED_LONG = berhenti >= 30 menit setelah sempat jalan hari itu.
+    columns:
+      - name: truck_id
+        tests: [unique, not_null]
+      - name: status
+        tests:
+          - accepted_values: {values: [MOVING, STOPPED, STOPPED_LONG, PARKED]}
+
   - name: fct_truck_utilization
     description: >
       Utilisasi truk per hari dari telemetri GPS. Grain 1 baris per truk per hari

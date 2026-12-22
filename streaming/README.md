@@ -33,10 +33,48 @@ Spark Structured Streaming
 
 Nyalain:
 ```bash
-docker compose --profile streaming up -d    # Kafka
-docker compose --profile spark up -d        # Spark (ditambahkan di fase ini)
+docker compose --profile streaming up -d kafka   # Kafka 3.8 (KRaft, tanpa Zookeeper), heap 512 MB, ±300 MB RAM
+bash scripts/kafka_topics.sh                     # buat topic truck-events (3 partition, retensi 7 hari)
 ```
 Kafka dari host: `localhost:9092`, dari container lain: `kafka:19092`.
+Auto-create topic dimatikan: kirim ke topic yang belum dibuat → `UNKNOWN_TOPIC_OR_PARTITION`, bukan topic baru diam-diam.
+Key event = `truck_id`, jadi semua event satu truk masuk partition yang sama dan urutannya terjaga
+(30 truk tersebar 11 / 7 / 12 di 3 partition).
+
+Jalankan (dari root repo, Git Bash pakai `MSYS_NO_PATHCONV=1`):
+```bash
+# 1. kirim event: 21 Des 05:00–07:00, 60× lebih cepat (--speed 0 = secepatnya)
+docker compose --profile streaming run --rm producer python producer.py --day 2026-12-21 --start 05:00 --end 07:00 --speed 60
+# 2. stream → Parquet 5 menit per truk (availableNow = proses yang ada lalu berhenti; tanpa itu jalan terus tiap --trigger)
+docker compose --profile spark run --rm spark /opt/spark/bin/spark-submit --master "local[4]" --driver-memory 2g \
+  --packages org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.3 --conf spark.jars.ivy=/opt/data/.ivy2 \
+  /opt/spark-jobs/stream_truck_events.py --available-now --max-offsets 1000
+# 3. cocokkan dengan kunci jawaban producer
+docker compose --profile spark run --rm spark /opt/spark/bin/spark-submit /opt/spark-jobs/check_stream.py --day 2026-12-21
+```
+Timestamp pesan Kafka = jam simulasi saat dikirim, jadi `late_secs` = timestamp Kafka − `event_ts`.
+Retensi topic 7 hari dihitung dari timestamp itu: memutar hari yang sudah lewat 7 hari → event langsung dihapus Kafka.
+
+Watermark cuma menjamin satu arah: telat < 10 menit pasti dihitung. Yang lebih telat boleh dibuang, tapi watermark baru
+naik di akhir micro-batch, jadi toleransi efektifnya ±10 menit + panjang satu batch (uji pertama: 11 dari 47 dibuang).
+
+Load ke bronze & gold:
+```bash
+docker compose exec airflow-scheduler python -m loader.load_truck_windows --target local   # incremental, aman diulang
+cd dbt/logistics_dwh && dbt build --select stg_truck_window_5m+   # → gold.mart_truck_live_status
+```
+
+### Exactly-once (diuji 22 Des 2026)
+Checkpoint menyimpan `offsets/` (rentang Kafka yang AKAN diproses, ditulis sebelum batch), `commits/` (batch selesai,
+ditulis setelah output aman), dan `state/` (window yang belum selesai + event_id untuk dedupe).
+- Job di-`docker kill` saat `offsets/8` ada tapi `commits/8` belum: folder berisi 32 file Parquet, log `_spark_metadata`
+  cuma mencatat 28. Restart mengulang batch 8 dengan offset yang sama persis (`{"2":6212,"1":3624,"0":5693}`).
+- Tanpa sengaja ada 2 job di 1 checkpoint (script uji lama masih jalan): Spark menghentikan satu dengan
+  `CONCURRENT_STREAM_LOG_UPDATE`, yang lain lanjut.
+- Hasil akhir cocok dengan kunci jawaban (630 window, 0 kurang/lebih). Loader cuma memuat 44 file yang tercatat di log,
+  4 file yatim diabaikan.
+- Pelajaran laptop: sleep atau RAM penuh (DAG `telemetry_daily` 3 GB jalan bersamaan) membuat executor kehilangan
+  kontak dengan driver (`NullPointerException` di heartbeater). Stream lokal cocok untuk belajar, bukan untuk jalan terus.
 
 Contoh event:
 ```json

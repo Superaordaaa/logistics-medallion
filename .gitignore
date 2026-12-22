@@ -10,3 +10,5 @@ __pycache__/
 dbt/logistics_dwh/.user.yml
 data/telemetry/
 data/telemetry_daily/
+data/streaming/
+data/.ivy2/

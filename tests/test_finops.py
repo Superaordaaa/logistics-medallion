@@ -28,7 +28,7 @@ class FakeClient:
         if getattr(job_config, "dry_run", False):
             return FakeJob(self.processed)
         self.executed.append((sql, job_config.maximum_bytes_billed))
-        return FakeJob(rows=[types.SimpleNamespace(n=self.values.pop(0))] if self.values else [])
+        return FakeJob(rows=[types.SimpleNamespace(n=self.values.pop(0), queries=7, small_queries=5, load_jobs=3)] if self.values else [])
 
 
     def list_datasets(self):
@@ -101,6 +101,7 @@ def test_build_report():
     client = FakeClient(values=[10 * GIB])
     r = usage.build_report(client, dt.datetime(2026, 11, 11))
     assert (r.billed_mtd, r.projected, r.storage) == (10 * GIB, 30 * GIB, 2 * GIB)
+    assert (r.queries, r.small_queries, r.load_jobs) == (7, 5, 3)
     assert "DATE '2026-11-01'" in client.executed[0][0]
 
 
@@ -154,3 +155,14 @@ def test_network_error_hides_token(monkeypatch):
     with pytest.raises(telegram.TelegramError) as e:
         telegram.call("getMe")
     assert "secret-token" not in str(e.value)
+
+
+def test_report_message_counts_jobs():
+    msg = Report(0, 0, 0, queries=120, small_queries=100, load_jobs=48).message(dt.datetime(2026, 12, 22))
+    assert "120 query (100 kena minimum 10 MB), 48 load job (gratis)" in msg
+
+
+def test_usage_sql_counts_loads_and_minimum_billed_queries():
+    sql = usage.usage_sql("p")
+    assert "job_type IN ('QUERY', 'LOAD')" in sql
+    assert "AS load_job_count" in sql and "AS small_query_count" in sql

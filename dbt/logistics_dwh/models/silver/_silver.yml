@@ -42,6 +42,16 @@ models:
       - name: route_id
         tests: [unique, not_null]
 
+  - name: stg_truck_window_5m
+    description: Window 5 menit per truk dari stream, load terakhir per (truck_id, window_start).
+    columns:
+      - name: truck_id
+        tests:
+          - not_null
+          - relationships: {to: ref('stg_trucks'), field: truck_id}
+      - name: window_start
+        tests: [not_null]
+
   - name: stg_truck_daily
     description: Ringkasan telemetri per truk per hari, load terakhir per (dt, truck_id).
     columns:

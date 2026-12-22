@@ -15,3 +15,9 @@ sources:
       - name: raw_shipments
       - name: raw_truck_daily
         description: Ringkasan telemetri per truk per hari dari Spark telemetry_daily (Fase 5a). _batch_date = dt.
+      - name: raw_truck_window_5m
+        description: Window 5 menit per truk dari Spark Structured Streaming (Fase 5b). _batch_date = dt window.
+        # Stream cuma jalan saat dinyalakan (laptop), jadi freshness cuma memberi peringatan
+        freshness:
+          warn_after: {count: 26, period: hour}
+          error_after: null

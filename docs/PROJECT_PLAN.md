@@ -115,12 +115,30 @@ Lihat `streaming/README.md` dan ADR-0005. Jalankan per profile compose biar RAM 
   broadcast 2,1×, `coalesce(1)` +8% lebih lambat dari `repartition("dt")` di `telemetry_daily`)
 
 **5b. Kafka + Spark Structured Streaming (minggu 10–12)**
-- [ ] Producer event GPS/status truk → topic `truck-events`
-- [ ] Spark Structured Streaming: baca Kafka, parsing JSON + schema, watermark 10 menit, window 5 menit per truk
-- [ ] Sink micro-batch Parquet (`trigger(processingTime='5 minutes')`) + checkpoint → landing → load job ke `bronze.raw_truck_events`
+- [x] Producer event GPS/status truk → topic `truck-events`
+  (`streaming/producer.py` + `include/streaming/events.py`: ping bersih 5a diputar dipercepat, ±0,7% telat 1–5 mnt,
+  ±0,3% telat 11–20 mnt, ±0,3% dobel; kunci jawaban di `data/streaming/answer_key/`. Key `truck_id`, partitioner murmur2
+  supaya sama dengan client Java. Uji 21 Des 05–07: 21.647 event terkirim semua. Event status truk belum, cuma GPS_PING)
+- [x] Spark Structured Streaming: baca Kafka, parsing JSON + schema, watermark 10 menit, window 5 menit per truk
+  (`spark/stream_truck_events.py` + `spark/check_stream.py`. availableNow, 1000 pesan/batch, 21 Des 05–07: 630 window ditulis,
+  0 kurang/lebih dari kunci jawaban, 143 event telat sedikit masuk semua, 47 dobel tidak terhitung. Dari 47 event telat banyak
+  di window yang sudah ditulis, 11 dibuang watermark dan 36 lolos: watermark baru naik di akhir batch, dan 1 batch ±5,5 mnt simulasi)
+- [x] Sink micro-batch Parquet (`trigger(processingTime='5 minutes')`) + checkpoint → landing → load job ke `bronze.raw_truck_events`
+  (nama akhir `bronze.raw_truck_window_5m`, karena yang disimpan window 5 menit, bukan event mentah. `loader/load_truck_windows.py`
+  baca daftar file dari `_spark_metadata`, incremental per `_source_file`, 1 load job per run)
 - [ ] Model gold: posisi terakhir truk, alert truk berhenti lama, SLA keterlambatan
-- [ ] Uji exactly-once sederhana: matikan job di tengah, nyalakan lagi dari checkpoint, data nggak dobel
-- [ ] Dampak ke counter FinOps (jumlah load job & bytes naik)
+  - [x] `mart_truck_live_status`: posisi terakhir + MOVING / STOPPED / STOPPED_LONG (≥ 30 mnt) / PARKED. Dicek ke generator
+    (T006 sampai Merak 05:28:50 → STOPPED_LONG 75 mnt). Belum bisa membedakan istirahat vs sudah sampai (utang data)
+  - [ ] SLA keterlambatan: butuh shipment per truk yang konsisten (utang data)
+- [x] Uji exactly-once sederhana: matikan job di tengah, nyalakan lagi dari checkpoint, data nggak dobel
+  (22 Des: `docker kill` tepat saat `offsets/8` ada tapi `commits/8` belum → 4 file yatim di folder, tidak tercatat di log.
+  Restart mengulang batch 8 dengan offset sama. Tanpa sengaja juga 2 job di 1 checkpoint: Spark menolak satu dengan
+  `CONCURRENT_STREAM_LOG_UPDATE`. Hasil: 630 window, 0 kurang/lebih dari kunci jawaban; bronze cuma memuat 44 file sah;
+  silver 630 baris)
+- [x] Dampak ke counter FinOps (jumlah load job & bytes naik)
+  (counter + laporan Telegram sekarang menghitung load job & query yang kena minimum 10 MB. 1 siklus stream di BQ
+  baca 0,36 MiB tapi ditagih 110 MiB → tiap 15 mnt = ±30 % kuota/bulan. Aturan: maksimal per jam, lewati dbt kalau
+  tidak ada file baru. Detail di `docs/finops.md`)
 
 **Selesai kalau:** batch telemetri + stream jalan end-to-end, benchmark tertulis → `v0.5-spark-streaming`.
 
