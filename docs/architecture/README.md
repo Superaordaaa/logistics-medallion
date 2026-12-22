@@ -22,7 +22,7 @@ Semua data dihasilkan generator, tidak ada data perusahaan nyata.
 | Jenis | Kebutuhan |
 |---|---|
 | Fungsional | Mart margin harian; utilisasi truk; posisi truk near real-time |
-| Freshness | Batch: H+1 jam 06:00 WIB. Streaming: ≤ 10 menit |
+| Freshness | Batch: gold siap H+1 sebelum 06:30 WIB. Streaming: Parquet ≤ ±20 menit, mart live ≤ ±80 menit saat DAG stream aktif ([SLA per tabel](../sla.md#sla-data-per-tabel)) |
 | Kualitas | Tidak ada duplikat shipment di gold; status valid; FK valid; rekonsiliasi lintas engine 100% |
 | Reliabilitas | Re-run / retry aman (idempotent); backfill tanpa efek samping |
 | Biaya | **Rp0**; pemakaian BigQuery terukur & terproyeksi |
@@ -296,6 +296,7 @@ flowchart LR
 | Testing | pytest, dbt tests, CI | ✅ |
 | Idempotency | Fingerprint gold sebelum/sesudah re-run di CI | ✅ |
 | Freshness | `dbt source freshness` setelah tiap build, alert Telegram kalau warn/error (stream manual dikecualikan) | ✅ alert sejak 22 Des |
+| SLA data per tabel | Gold siap sebelum 06:30 WIB, dinilai dari `run_results.json` dbt build (task `table_sla`), alert Telegram | ✅ 22 Des |
 | Metrik orchestrator | Airflow StatsD → statsd-exporter → Prometheus → Grafana (profile `monitoring`, dashboard di-provision) | ✅ 22 Des, lokal |
 | Rekonsiliasi lintas engine | Semua baris & kolom gold, Postgres vs BigQuery ([migration.md](../migration.md)) | ✅ |
 | Contracts | dbt model contracts di semua model gold (nama + tipe kolom, satu deklarasi untuk 2 engine) | ✅ 22 Des |

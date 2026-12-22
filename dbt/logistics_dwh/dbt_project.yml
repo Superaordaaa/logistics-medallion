@@ -25,6 +25,11 @@ models:
       +schema: gold
       +docs:
         node_color: "#b8860b"
+      # SLA data: semua tabel gold sudah dibangun ulang untuk batch kemarin sebelum jam ini (WIB, hari jalan).
+      # Dicek task table_sla di DAG logistics_medallion (include/monitoring/table_sla.py), alert Telegram kalau meleset
+      +meta:
+        data_sla:
+          ready_by_wib: "06:30"
       +materialized: table
       # tipe & nama kolom gold dikunci di _gold.yml; alias generik (string, integer, timestamp)
       # diterjemahkan dbt per engine, jadi satu deklarasi berlaku untuk Postgres dan BigQuery

@@ -30,6 +30,10 @@ Alert otomatis: task `source_freshness` → `freshness_alert` di DAG `logistics_
 source bronze berstatus warn (> 26 jam) atau error (> 50 jam). `raw_truck_window_5m` diberi `meta: {alert: false}`
 karena stream cuma jalan kalau dinyalakan manual.
 
+Task `table_sla` (setelah `dbt_build`, per target) mengirim Telegram kalau ada tabel gold `GAGAL`, `TELAT` (selesai
+setelah 06:30 WIB), atau `TIDAK_DIBANGUN`. Rerun di hari yang sama (mis. `clear` sore hari) memang akan dilaporkan
+`TELAT`; rerun batch yang batasnya lewat > 24 jam dilewati. Detail: [sla.md](sla.md#sla-data-per-tabel).
+
 **Tanggal batch vs logical date.** DAG `logistics_medallion` jalan 06:00 WIB dan memproses tanggal WIB awal interval:
 
 | Logical date (UTC) di Airflow | Batch | Jalan pada |

@@ -1,4 +1,4 @@
-"""Daily batch: generate -> bronze -> dbt build (silver + gold) -> source freshness -> alert Telegram kalau telat.
+"""Daily batch: generate -> bronze -> dbt build (silver + gold) -> SLA gold + source freshness -> alert Telegram.
 
 Target ditentukan env DWH_TARGETS di .env (kosong = DWH_TARGET):
   local      Postgres saja
@@ -19,6 +19,7 @@ from generator.generate_data import generate_batch
 from loader.load_bronze import load_file
 from migration.reconcile import reconcile
 from monitoring.freshness import check as freshness_alert
+from monitoring.table_sla import check as table_sla
 
 ENTITIES = ["customers", "trucks", "routes", "shipments"]
 TARGETS = [t.strip() for t in (os.getenv("DWH_TARGETS") or os.getenv("DWH_TARGET", "local")).split(",")]
@@ -63,7 +64,18 @@ def build_target(target: str, upstream: PythonOperator) -> BashOperator:
         op_kwargs={"target_dir": f"{DBT_DIR}/target/{target}", "target": target},
         trigger_rule="all_done",
     )
+    # SLA data gold: baca run_results.json dbt build barusan (status + jam selesai per model), 0 query ke warehouse.
+    # Harus langsung setelah dbt_build: perintah dbt lain (docs generate) menimpa run_results.json
+    sla = PythonOperator(
+        task_id="table_sla",
+        python_callable=table_sla,
+        op_kwargs={"target_dir": f"{DBT_DIR}/target/{target}", "target": target,
+                   "interval_end": "{{ data_interval_end }}"},
+        trigger_rule="all_done",
+        retries=0,
+    )
     upstream >> loads >> dbt_build >> freshness >> alert
+    dbt_build >> sla
     return dbt_build
 
 
