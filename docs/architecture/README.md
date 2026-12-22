@@ -231,7 +231,7 @@ erDiagram
 | Freshness | `dbt source freshness` | ✅ (alert di Fase 7) |
 | Rekonsiliasi lintas engine | Semua baris & kolom gold, Postgres vs BigQuery ([migration.md](../migration.md)) | ✅ |
 | Contracts | dbt model contracts di semua model gold (nama + tipe kolom, satu deklarasi untuk 2 engine) | ✅ 22 Des |
-| Lineage | dbt docs di GitHub Pages | Fase 7 |
+| Lineage | dbt docs di GitHub Pages, dibangun CI dari target lokal (tanpa project ID GCP) | ✅ 22 Des |
 | Biaya | Guard dry-run, `maximum_bytes_billed`, usage counter, budget alert | ✅ (budget alert di Fase 6) |
 | Keamanan | Service account least-privilege; tanpa file key di cloud | Fase 3 ✅ / Fase 6 ditulis (SA per peran, ADC) |
 

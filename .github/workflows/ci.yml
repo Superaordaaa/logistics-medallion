@@ -137,6 +137,35 @@ jobs:
       - name: SQL lint
         run: sqlfluff lint $DBT_DIR/models
 
+      # dbt docs (lineage + deskripsi kolom) dari DB CI yang isinya data fiktif 4 hari.
+      # Target local supaya tidak ada project ID GCP di halaman publik.
+      - name: dbt docs (static)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          dbt docs generate --static --project-dir $DBT_DIR --profiles-dir $DBT_DIR --target local
+          mkdir -p site && cp $DBT_DIR/target/static_index.html site/index.html
+
+      - name: Upload docs untuk GitHub Pages
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  # Publikasi dbt docs, hanya setelah pipeline main hijau
+  pages:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: pipeline
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
+
   # Fase 6: Terraform cuma dicek (tanpa akun GCP, tanpa apply)
   infra:
     runs-on: ubuntu-latest

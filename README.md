@@ -21,7 +21,7 @@ dengan budget **Rp0**.
 | 4 | Optimasi BigQuery: partition/cluster diukur | ✅ Selesai |
 | 5 | Spark batch (telemetri GPS) + Kafka & Structured Streaming | ✅ Selesai |
 | 6 | Full GCP serverless (Cloud Run Jobs, Workflows, Terraform) | 🟡 Kode siap & lolos CI, belum di-deploy (butuh billing) |
-| 7 | Production-grade: contracts, lint blocking, runbook, alert | 📋 Berjalan |
+| 7 | Production-grade: contracts, lint blocking, runbook, dbt docs publik, alert | 🟡 Berjalan (alert menyusul) |
 
 Detail tiap fase: [docs/PROJECT_PLAN.md](docs/PROJECT_PLAN.md)
 
@@ -46,8 +46,11 @@ Diagram lengkap per fase ada di [docs/architecture/](docs/architecture/), alasan
 
 ![Lineage model dbt](docs/img/dbt_lineage.png)
 
+Versi interaktif (lineage, deskripsi, test per kolom): **[superaordaaa.github.io/logistics-medallion](https://superaordaaa.github.io/logistics-medallion/)**, dibangun ulang tiap push ke `main`.
+
 - **SCD2 customer** dibangun dari riwayat bronze, dan mart memakai segment/tier yang berlaku saat order ([ADR-0006](docs/adr/0006-scd2-from-bronze-history.md)).
-- Bronze 12.927 baris shipment → silver 3.317 baris, karena tiap shipment dikirim ulang dengan status terbaru (1 Sep–21 Des 2026).
+- Bronze 13.457 baris shipment di Postgres (termasuk batch yang di-rerun) → silver 3.317 baris, karena tiap shipment dikirim ulang dengan status terbaru (1 Sep–21 Des 2026).
+- **Contract** di semua model gold: nama dan tipe 102 kolom dikunci, satu deklarasi untuk Postgres dan BigQuery. Perubahan tipe dari hulu ditolak sebelum tabel tersentuh.
 - Shipment mengikuti GPS: cuma ada di perjalanan berangkat truk itu, muatan ≤ kapasitas, biaya perjalanan dibagi per porsi berat. Arah pulang jalan kosong, jadi `empty_km` = 50% km.
 
 ### Kinerja per rute

@@ -226,7 +226,9 @@ Sisa:
 - [x] Prosedur backfill terdokumentasi (`docs/runbook.md`): backfill, re-run, rollback
   (22 Des: dari kejadian nyata: jebakan trigger manual vs logical date, reset bronze saat generator berubah,
   rerun batch lama tanpa full-refresh, rollback mode paralel, pemulihan checkpoint streaming)
-- [ ] `dbt docs generate` → publish ke GitHub Pages (lineage graph)
+- [x] `dbt docs generate` → publish ke GitHub Pages (lineage graph)
+  (22 Des: job `pages` di CI, hanya setelah pipeline `main` hijau; docs dari DB CI target lokal, jadi halaman publik
+  tidak memuat project ID GCP. Hasil generate lokal dicek: 0 project ID, 0 path key, 0 email)
 
 - [ ] Update `docs/architecture/` (status, diagram final) + isi bagian Retrospective
 - [ ] Gambar "evolusi arsitektur v0 → v1" satu halaman (bahan post #14)
