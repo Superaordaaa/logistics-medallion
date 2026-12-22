@@ -10,7 +10,8 @@ import os
 from finops import bq_guard
 from finops.cost import FREE_QUERY_BYTES
 
-COLUMNS = ["usage_date", "query_count", "cache_hit_count", "bytes_processed", "bytes_billed"]
+COLUMNS = ["usage_date", "query_count", "cache_hit_count", "bytes_processed", "bytes_billed",
+           "load_job_count", "small_query_count"]
 
 DDL = f"""
 CREATE SCHEMA IF NOT EXISTS ops;
@@ -21,6 +22,9 @@ CREATE TABLE IF NOT EXISTS ops.bq_usage_daily (
     bytes_processed bigint NOT NULL,
     bytes_billed bigint NOT NULL
 );
+-- Kolom Fase 5. ADD COLUMN IF NOT EXISTS supaya tabel yang sudah ada di laptop tidak perlu dihapus.
+ALTER TABLE ops.bq_usage_daily ADD COLUMN IF NOT EXISTS load_job_count bigint NOT NULL DEFAULT 0;
+ALTER TABLE ops.bq_usage_daily ADD COLUMN IF NOT EXISTS small_query_count bigint NOT NULL DEFAULT 0;
 CREATE OR REPLACE VIEW ops.bq_usage_monthly AS
 SELECT
     usage_date,

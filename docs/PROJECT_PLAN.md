@@ -135,7 +135,10 @@ Lihat `streaming/README.md` dan ADR-0005. Jalankan per profile compose biar RAM 
   Restart mengulang batch 8 dengan offset sama. Tanpa sengaja juga 2 job di 1 checkpoint: Spark menolak satu dengan
   `CONCURRENT_STREAM_LOG_UPDATE`. Hasil: 630 window, 0 kurang/lebih dari kunci jawaban; bronze cuma memuat 44 file sah;
   silver 630 baris)
-- [ ] Dampak ke counter FinOps (jumlah load job & bytes naik)
+- [x] Dampak ke counter FinOps (jumlah load job & bytes naik)
+  (counter + laporan Telegram sekarang menghitung load job & query yang kena minimum 10 MB. 1 siklus stream di BQ
+  baca 0,36 MiB tapi ditagih 110 MiB → tiap 15 mnt = ±30 % kuota/bulan. Aturan: maksimal per jam, lewati dbt kalau
+  tidak ada file baru. Detail di `docs/finops.md`)
 
 **Selesai kalau:** batch telemetri + stream jalan end-to-end, benchmark tertulis → `v0.5-spark-streaming`.
 

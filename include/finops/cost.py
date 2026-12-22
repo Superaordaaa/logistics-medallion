@@ -47,6 +47,9 @@ class Report:
     billed_mtd: int
     projected: int
     storage: int
+    queries: int = 0
+    small_queries: int = 0   # ditagih minimum 10 MB walau membaca lebih sedikit
+    load_jobs: int = 0
 
     @property
     def warn(self) -> bool:
@@ -62,4 +65,6 @@ class Report:
             f"Proyeksi akhir bulan: {human(self.projected)} ({self.projected / FREE_QUERY_BYTES:.2%}), "
             f"simulasi biaya ${simulated_usd(self.projected):.2f}",
             f"Storage sekarang: {human(self.storage)} ({self.storage / FREE_STORAGE_BYTES:.2%} dari 10 GiB)",
+            f"Job bulan ini: {self.queries:,} query ({self.small_queries:,} kena minimum 10 MB), "
+            f"{self.load_jobs:,} load job (gratis)",
         ])

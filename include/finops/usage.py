@@ -21,18 +21,24 @@ def _region() -> str:
 
 
 def usage_sql(project: str) -> str:
-    # SCRIPT dikecualikan karena nilainya sudah termasuk jumlah child job (kalau ikut, terhitung dua kali)
+    # SCRIPT dikecualikan karena nilainya sudah termasuk jumlah child job (kalau ikut, terhitung dua kali).
+    # load_job_count (Fase 5): load job gratis, tapi ada kuota harian per tabel, jadi tetap dihitung.
+    # small_query_count: query yang ditagih lebih dari yang dibaca, yaitu kena minimum 10 MB per tabel.
+    #   Di Fase 5 satu siklus stream (cek file loader + dbt model stream) membaca 0,36 MiB tapi ditagih 110 MiB.
     return f"""
 CREATE OR REPLACE TABLE `{project}.ops.bq_usage_daily` AS
 SELECT
     DATE(creation_time, '{BILLING_TZ}') AS usage_date,
-    COUNT(*) AS query_count,
-    COUNTIF(cache_hit) AS cache_hit_count,
+    COUNTIF(job_type = 'QUERY') AS query_count,
+    COUNTIF(job_type = 'QUERY' AND cache_hit) AS cache_hit_count,
+    COUNTIF(job_type = 'LOAD') AS load_job_count,
+    COUNTIF(job_type = 'QUERY' AND COALESCE(total_bytes_billed, 0) > COALESCE(total_bytes_processed, 0))
+        AS small_query_count,
     SUM(COALESCE(total_bytes_processed, 0)) AS bytes_processed,
     SUM(COALESCE(total_bytes_billed, 0)) AS bytes_billed
 FROM `{project}.{_region()}.INFORMATION_SCHEMA.JOBS_BY_PROJECT`
 WHERE creation_time >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 180 DAY)
-    AND job_type = 'QUERY'
+    AND job_type IN ('QUERY', 'LOAD')
     AND state = 'DONE'
     AND COALESCE(statement_type, '') != 'SCRIPT'
 GROUP BY usage_date
@@ -41,8 +47,9 @@ GROUP BY usage_date
 
 def month_sql(project: str, month_start: dt.date) -> str:
     return (
-        f"SELECT COALESCE(SUM(bytes_billed), 0) AS n FROM `{project}.ops.bq_usage_daily` "
-        f"WHERE usage_date >= DATE '{month_start:%Y-%m-%d}'"
+        "SELECT COALESCE(SUM(bytes_billed), 0) AS n, COALESCE(SUM(query_count), 0) AS queries, "
+        "COALESCE(SUM(small_query_count), 0) AS small_queries, COALESCE(SUM(load_job_count), 0) AS load_jobs "
+        f"FROM `{project}.ops.bq_usage_daily` WHERE usage_date >= DATE '{month_start:%Y-%m-%d}'"
     )
 
 
@@ -67,8 +74,10 @@ def refresh_usage() -> None:
 
 def build_report(client, now: dt.datetime) -> Report:
     rows = bq_guard.run(client, month_sql(client.project, now.date().replace(day=1)))
-    billed = int(next(iter(rows)).n)
-    return Report(billed, project_month_end(billed, now), storage_bytes(client))
+    r = next(iter(rows))
+    billed = int(r.n)
+    return Report(billed, project_month_end(billed, now), storage_bytes(client),
+                  queries=int(r.queries), small_queries=int(r.small_queries), load_jobs=int(r.load_jobs))
 
 
 def current_report() -> str:

@@ -49,6 +49,38 @@ docker compose exec airflow-scheduler python -m finops.bq_guard /opt/airflow/scr
 docker compose exec airflow-scheduler python -m finops.bq_guard /opt/airflow/scripts/query.sql --run
 ```
 
+## Dampak streaming (Fase 5b, diukur 22 Des 2026)
+
+Counter sekarang juga mencatat `load_job_count` dan `small_query_count` (query yang ditagih lebih dari yang dibaca,
+yaitu kena minimum 10 MB per tabel). Laporan Telegram menampilkan keduanya.
+
+Satu siklus stream di BigQuery = loader cek file yang sudah dimuat + `dbt build --select stg_truck_window_5m+`:
+
+| | Nilai |
+|---|---|
+| Query per siklus | 10 (semuanya membaca < 10 MB) |
+| Byte dibaca | 0,36 MiB |
+| Byte ditagih | 110 MiB (≈ 300× lipat, karena minimum 10 MB) |
+| Load job | 1 kalau ada file baru, 0 kalau tidak |
+
+Proyeksi kalau siklus itu dijadwalkan terus-menerus (kuota gratis 1 TiB/bulan):
+
+| Interval | Siklus/hari | Ditagih/bulan | % kuota |
+|---|---|---|---|
+| 15 menit | 96 | ±309 GiB | ±30 % |
+| 30 menit | 48 | ±155 GiB | ±15 % |
+| 60 menit | 24 | ±77 GiB | ±8 % |
+
+Data stream-nya kecil (630 baris per 2 jam simulasi), tapi biayanya ditentukan oleh **jumlah query**, bukan ukuran
+data. Batch harian seluruh pipeline cuma ±1 GiB/hari. Jadi aturan untuk stream di BigQuery:
+- Jangan jadwalkan siklus stream lebih sering dari 1 jam selama masih sandbox.
+- Lewati `dbt build` kalau loader bilang "tidak ada file baru" (siklus kosong tetap kena ±100 MiB).
+- Load job gratis, dan batas per tabel (1.500/hari) jauh di atas 24/hari, jadi jumlah load job bukan masalah.
+- Status live "real-time" cukup di Postgres lokal. BigQuery diperbarui per jam.
+
+Bulan Desember (sampai 21 Des, zona waktu tagihan PT): 829 query, 692 di antaranya kena minimum 10 MB, total 8,62 GiB
+(0,84 % kuota), dan 117 load job.
+
 ## Sumber
 - [Pricing](https://cloud.google.com/bigquery/pricing) · [Sandbox](https://cloud.google.com/bigquery/docs/sandbox)
 - [JOBS](https://cloud.google.com/bigquery/docs/information-schema-jobs)
