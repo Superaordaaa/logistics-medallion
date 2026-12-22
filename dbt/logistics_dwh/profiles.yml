@@ -13,8 +13,9 @@ logistics_dwh:
 
     bq:                          # BigQuery sandbox (prod)
       type: bigquery
-      method: service-account
-      keyfile: /opt/airflow/keys/gcp-sa.json
+      # Laptop: file key service account. Cloud Run: DBT_BQ_METHOD=oauth → identitas bawaan job (ADC), tanpa file key
+      method: "{{ env_var('DBT_BQ_METHOD', 'service-account') }}"
+      keyfile: "{{ env_var('DBT_BQ_KEYFILE', '/opt/airflow/keys/gcp-sa.json') }}"
       project: "{{ env_var('GCP_PROJECT_ID', 'not-set') }}"
       dataset: silver
       location: "{{ env_var('BQ_LOCATION', 'US') }}"

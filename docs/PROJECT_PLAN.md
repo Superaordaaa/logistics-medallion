@@ -156,7 +156,11 @@ reconcile 9 tabel 0 beda; fingerprint sama setelah re-run batch dan setelah full
 
 ## Fase 6: Full GCP serverless (minggu 13–16)
 Persiapan (masih gratis, sebelum daftar trial):
-- [ ] `Dockerfile` job (generator + loader + dbt), test jalan lokal
+- [x] `Dockerfile` job (generator + loader + dbt), test jalan lokal
+  (`job/Dockerfile`, entrypoint `python -m job.run generate|load|dbt`, user non-root, `.dockerignore` menolak
+  `keys/` `.env` `data/`. 22 Des: batch 21 Des lewat image → Postgres 84/84, fingerprint gold sama; → BigQuery
+  dengan `DBT_BQ_METHOD=oauth` (ADC, tanpa path key) 84/84, reconcile 0 beda. Image 1,17 GB, terkompresi 231 MB:
+  muat di jatah gratis Artifact Registry 0,5 GB, tapi cuma 2 versi → hapus image lama tiap push)
 - [ ] `infra/` Terraform: GCS bucket landing, dataset BigQuery, Artifact Registry, Cloud Run Jobs,
       Cloud Scheduler, Workflows, service account + IAM minimal, budget alert
 - [ ] Loader: tambah mode load dari GCS (`load_table_from_uri`)

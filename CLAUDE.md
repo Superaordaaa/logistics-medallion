@@ -31,6 +31,7 @@ include/loader/           load CSV → bronze (DWH_TARGET=local: Postgres COPY, 
 include/finops/           bq_guard (dry-run), usage (counter + laporan Telegram), cost (hitungan murni, dites di CI), telegram (bot), mirror (ke Postgres)
 include/migration/        backfill bronze ke BigQuery, reconcile gold Postgres vs BigQuery
 dbt/logistics_dwh/        dbt project, profiles.yml punya target local & bq
+job/                      image Fase 6 (Cloud Run Jobs): Dockerfile + requirements; entrypoint include/job/run.py
 scripts/                  run_local_batch.py (generate+load tanpa Airflow, juga di-mount ke container), gold_fingerprint.sql
 bi/                       Superset (profile compose `bi`): Dockerfile + psycopg2, config, bootstrap.py (dashboard via REST API)
 tests/                    pytest
@@ -49,6 +50,10 @@ pip install -r requirements-dev.txt && pytest -q
 
 # generate + load bronze tanpa Airflow (butuh Postgres dari compose di localhost:5433)
 DWH_PG_HOST=localhost DWH_PG_PORT=5433 python scripts/run_local_batch.py --start 2026-12-01 --end 2026-12-03
+
+# image job Fase 6 (dari root repo)
+docker build -f job/Dockerfile -t logistics-medallion-job .
+docker run --rm --network logistics-medallion_default -e DWH_PG_HOST=postgres logistics-medallion-job load --date 2026-12-21 --target local
 
 # dbt
 cd dbt/logistics_dwh && dbt build --profiles-dir . --target local

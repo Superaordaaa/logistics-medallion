@@ -1,0 +1,10 @@
+# Konteks build root (job/Dockerfile). Jangan pernah kirim rahasia atau data ke Docker daemon.
+.env
+keys/
+data/
+logs/
+.git/
+**/__pycache__/
+**/.pytest_cache/
+dbt/logistics_dwh/target/
+dbt/logistics_dwh/logs/
