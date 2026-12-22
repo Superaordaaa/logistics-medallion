@@ -230,7 +230,14 @@ Sisa:
   `logistics_medallion`; logika di `include/monitoring/freshness.py` (3 unit test), bot & token yang sama dengan laporan
   biaya. Stream manual diberi `meta: {alert: false}` supaya alert nggak bunyi tiap hari. Dicoba lewat
   `airflow tasks test` di local & bq: semua segar, tidak ada pesan. Biaya BigQuery: 6 query `max(_loaded_at)` per hari,
-  taksiran ±60 MB ditagih/hari karena minimum 10 MB per tabel. Sisa: SLA per tabel, metrik DAG ke Prometheus/Grafana)
+  taksiran ±60 MB ditagih/hari karena minimum 10 MB per tabel.
+  **Metrik DAG ke Prometheus/Grafana selesai:** profile compose `monitoring` (statsd-exporter v0.27.1, Prometheus v2.54.1
+  retensi 7 hari, Grafana 11.2.0), mapping regex supaya task di TaskGroup (`bq.dbt_build`) tetap jadi label `task_id`,
+  dashboard `monitoring/grafana/dashboards/airflow.json` di-provision. Default mati (`AIRFLOW_STATSD_ON=false`).
+  Dicoba dengan 2 run `truck_stream_hourly`: label dag_id/task_id/state kebaca benar, task sukses 4, gagal 0.
+  Lalu re-run batch 21 Des lewat `clear`: 16 task sukses (freshness local & bq "semua source segar", reconcile 9 tabel 0 beda),
+  dashboard: run 2,6 menit, task terlama `bq.dbt_build` 1,3 menit.
+  Sisa: SLA per tabel)
 - [ ] Silver incremental by `_batch_date` (biar nggak scan bronze penuh, lihat ADR-0001)
   (22 Des: **diukur, ditunda.** Filter tidak mengurangi bytes BigQuery maupun buffer Postgres selama bronze tidak
   dipartisi; angka & syarat di ADR-0001. Dikerjakan setelah ada billing + partition)

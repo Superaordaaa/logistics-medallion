@@ -15,11 +15,16 @@ vars:
 
 models:
   logistics_dwh:
+    # warna node di lineage dbt docs, sama dengan docs/img/dbt_lineage.png
     silver:
       +schema: silver
+      +docs:
+        node_color: "#5a6b85"
       +materialized: table
     gold:
       +schema: gold
+      +docs:
+        node_color: "#b8860b"
       +materialized: table
       # tipe & nama kolom gold dikunci di _gold.yml; alias generik (string, integer, timestamp)
       # diterjemahkan dbt per engine, jadi satu deklarasi berlaku untuk Postgres dan BigQuery
@@ -29,3 +34,5 @@ models:
 seeds:
   logistics_dwh:
     +schema: silver
+    +docs:
+      node_color: "#6b4fa0"
