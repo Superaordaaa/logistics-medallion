@@ -31,6 +31,7 @@ include/generator/        generator data, deterministik per tanggal, sengaja kot
 include/loader/           load CSV → bronze (DWH_TARGET=local: Postgres COPY, bq: BigQuery load job); load_telemetry = Parquet Spark → raw_truck_daily
 include/finops/           bq_guard (dry-run), usage (counter + laporan Telegram), cost (hitungan murni, dites di CI), telegram (bot), mirror (ke Postgres)
 include/migration/        backfill bronze ke BigQuery, reconcile gold Postgres vs BigQuery
+include/monitoring/       freshness (alert bronze telat), table_sla (SLA gold 06:30 dari run_results dbt build)
 dbt/logistics_dwh/        dbt project, profiles.yml punya target local & bq
 infra/                    Terraform Fase 6 (validate saja, belum di-apply; jangan apply tanpa keputusan Audra)
 job/                      image Fase 6 (Cloud Run Jobs): Dockerfile + requirements; entrypoint include/job/run.py

@@ -225,7 +225,7 @@ Sisa:
   (22 Des: batch hari ke-2 di-rerun SETELAH hari ke-4, build incremental, fingerprint, lalu `--full-refresh`, fingerprint,
   `diff`. Kasus ini lebih keras dari idempotency hari ke-4. Dicoba dulu di laptop dengan rerun 19 Des setelah 21 Des:
   sama, fingerprint tetap `a616b03d9dea`)
-- [ ] Observability: SLA per tabel, alert Telegram kalau freshness `warn`/`error`, metrik run DAG ke Prometheus/Grafana
+- [x] Observability: SLA per tabel, alert Telegram kalau freshness `warn`/`error`, metrik run DAG ke Prometheus/Grafana
   (22 Des, sebagian: **alert Telegram freshness selesai.** Task `source_freshness` → `freshness_alert` per target di DAG
   `logistics_medallion`; logika di `include/monitoring/freshness.py` (3 unit test), bot & token yang sama dengan laporan
   biaya. Stream manual diberi `meta: {alert: false}` supaya alert nggak bunyi tiap hari. Dicoba lewat
@@ -237,7 +237,13 @@ Sisa:
   Dicoba dengan 2 run `truck_stream_hourly`: label dag_id/task_id/state kebaca benar, task sukses 4, gagal 0.
   Lalu re-run batch 21 Des lewat `clear`: 16 task sukses (freshness local & bq "semua source segar", reconcile 9 tabel 0 beda),
   dashboard: run 2,6 menit, task terlama `bq.dbt_build` 1,3 menit.
-  Sisa: SLA per tabel)
+  **SLA data per tabel selesai:** gold siap sebelum 06:30 WIB (`meta.data_sla` di folder gold), task `table_sla` menilai
+  `run_results.json` dbt build (GAGAL/TELAT/TIDAK_DIBANGUN), alert Telegram, 0 byte BigQuery, 5 unit test. Rerun/backfill
+  > 24 jam dilewati. Kontradiksi "streaming ≤ 10 menit" di arsitektur dibetulkan (Parquet ±20 menit, mart live ±80 menit).
+  Tabel & celah (scheduler mati) di `docs/sla.md`.
+  23 Des, run nyata pertama: laptop mati pagi, semua DAG menyusul 09:00 → `table_sla` benar lapor TELAT, tapi dbt
+  keduluan telemetri dan utilisasi 22 Des hilang tanpa alert. Ditambah sensor `wait_telemetry` + test
+  `assert_utilization_covers_latest_batch`; CI kini membuat telemetri 4 hari)
 - [ ] Silver incremental by `_batch_date` (biar nggak scan bronze penuh, lihat ADR-0001)
   (22 Des: **diukur, ditunda.** Filter tidak mengurangi bytes BigQuery maupun buffer Postgres selama bronze tidak
   dipartisi; angka & syarat di ADR-0001. Dikerjakan setelah ada billing + partition)
