@@ -254,8 +254,12 @@ Sisa:
   (22 Des: job `pages` di CI, hanya setelah pipeline `main` hijau; docs dari DB CI target lokal, jadi halaman publik
   tidak memuat project ID GCP. Hasil generate lokal dicek: 0 project ID, 0 path key, 0 email)
 
-- [ ] Update `docs/architecture/` (status, diagram final) + isi bagian Retrospective
-- [ ] Gambar "evolusi arsitektur v0 → v1" satu halaman (bahan post #14)
+- [x] Update `docs/architecture/` (status, diagram final) + isi bagian Retrospective
+  (23 Des: status per versi, retrospektif dengan angka (BigQuery Des 17,90 GiB / 1,75%, 1.492 dari 1.782 query kena
+  minimum 10 MB), keputusan tepat, yang meleset, pelajaran, sisa. ADR-0005 jadi Accepted dengan bukti benchmark.
+  Bagian Fase 6 ditambah setelah eksekusi di GCP)
+- [x] Gambar "evolusi arsitektur v0 → v1" satu halaman (bahan post #14): `docs/img/evolusi.png`, dari Mermaid di
+  `docs/architecture/README.md` bagian 8
 
 **Selesai kalau:** semua step CI blocking & hijau, runbook ada, retrospective tertulis → `v1.0`.
 
