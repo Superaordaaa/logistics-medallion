@@ -33,7 +33,8 @@ Airflow menjalankan semuanya tiap hari: Spark telemetri jam 05:00, pipeline jam 
 Streaming (Kafka → Spark) dinyalakan manual; hasilnya dimuat DAG `truck_stream_hourly` tiap jam, dan dbt di-skip kalau tidak ada file baru
 (DAG ini di-pause saat stream tidak dipakai). Setelah tiap build, `dbt source freshness` dicek; kalau bronze telat
 (warn/error), alert masuk Telegram. Task `table_sla` mengecek janji per tabel: semua tabel gold siap sebelum 06:30 WIB
-([SLA data per tabel](docs/sla.md#sla-data-per-tabel)), dinilai dari hasil `dbt build` tanpa query ke warehouse.
+([SLA data per tabel](docs/sla.md#sla-data-per-tabel)), dinilai dari hasil `dbt build` tanpa query ke warehouse. `dbt_build` menunggu telemetri batch yang sama (sensor
+`wait_telemetry`), karena 23 Des dua DAG pernah menyusul barengan dan dbt keduluan.
 Pipeline yang sama bisa jalan di Postgres dan BigQuery. Default repo ini Postgres saja; mode paralel dinyalakan lewat `DWH_TARGETS`.
 Diagram lengkap per fase ada di [docs/architecture/](docs/architecture/), alasan di balik tiap keputusan ada di [docs/adr/](docs/adr/).
 

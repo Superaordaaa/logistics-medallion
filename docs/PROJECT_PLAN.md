@@ -240,7 +240,10 @@ Sisa:
   **SLA data per tabel selesai:** gold siap sebelum 06:30 WIB (`meta.data_sla` di folder gold), task `table_sla` menilai
   `run_results.json` dbt build (GAGAL/TELAT/TIDAK_DIBANGUN), alert Telegram, 0 byte BigQuery, 5 unit test. Rerun/backfill
   > 24 jam dilewati. Kontradiksi "streaming ≤ 10 menit" di arsitektur dibetulkan (Parquet ±20 menit, mart live ±80 menit).
-  Tabel & celah (scheduler mati) di `docs/sla.md`)
+  Tabel & celah (scheduler mati) di `docs/sla.md`.
+  23 Des, run nyata pertama: laptop mati pagi, semua DAG menyusul 09:00 → `table_sla` benar lapor TELAT, tapi dbt
+  keduluan telemetri dan utilisasi 22 Des hilang tanpa alert. Ditambah sensor `wait_telemetry` + test
+  `assert_utilization_covers_latest_batch`; CI kini membuat telemetri 4 hari)
 - [ ] Silver incremental by `_batch_date` (biar nggak scan bronze penuh, lihat ADR-0001)
   (22 Des: **diukur, ditunda.** Filter tidak mengurangi bytes BigQuery maupun buffer Postgres selama bronze tidak
   dipartisi; angka & syarat di ADR-0001. Dikerjakan setelah ada billing + partition)

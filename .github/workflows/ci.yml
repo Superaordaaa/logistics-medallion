@@ -72,14 +72,15 @@ jobs:
 
       # Rantai telemetri Fase 5a: generator → Spark (local mode) → bronze.raw_truck_daily.
       # --check membandingkan hasil Spark dengan kunci jawaban generator, gagal = exit 1.
-      - name: Telemetri (3 hari) → Spark telemetry_daily → bronze
+      # 4 hari: hari ke-4 dipakai step incremental; tanpa itu assert_utilization_covers_latest_batch merah.
+      - name: Telemetri (4 hari) → Spark telemetry_daily → bronze
         env:
           PYTHONPATH: include
         run: |
           pip install pyspark==3.5.3
-          python include/generator/telemetry.py --day 2026-12-01 --end 2026-12-03 --out data/telemetry
+          python include/generator/telemetry.py --day 2026-12-01 --end 2026-12-04 --out data/telemetry
           python spark/telemetry_daily.py --src data/telemetry --out data/telemetry_daily --check
-          python -m loader.load_telemetry 2026-12-01 2026-12-03 --target local --daily-dir data/telemetry_daily
+          python -m loader.load_telemetry 2026-12-01 2026-12-04 --target local --daily-dir data/telemetry_daily
 
       # Rantai streaming Fase 5b: producer (1 jam event, secepatnya) → Kafka → Spark Structured Streaming
       # (availableNow, 500 pesan/batch) → cek kunci jawaban → bronze.raw_truck_window_5m.

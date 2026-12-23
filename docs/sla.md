@@ -86,6 +86,19 @@ Cara `table_sla` menilai (`include/monitoring/table_sla.py`):
 Angka stream: Parquet ≤ ±20 menit (window 5 menit + watermark 10 menit + trigger 5 menit), lalu load tiap jam di menit
 45 dan dbt ±1 menit, jadi mart live paling lama ±80 menit di belakang event.
 
+**Kejadian nyata 23 Des:** laptop mati sejak pagi, jadi `telemetry_daily` (05:00), `logistics_medallion` (06:00), dan
+`bq_cost_monitor` (07:00) menyusul barengan jam 09:00. `table_sla` benar melaporkan 9 tabel `TELAT` di dua target
+(selesai 09:04/09:06, telat 154/156 menit). Tapi ada yang lolos: `dbt_build` selesai 09:05:07, sedangkan telemetri
+batch 22 Des baru masuk bronze 09:08:27. `fct_truck_utilization` berhenti di 21 Des (5.610 baris) tanpa error, karena
+freshness 26 jam masih melihat load kemarin dan `table_sla` hanya menilai tabel dibangun, bukan isinya lengkap.
+Diperbaiki dengan rerun `dbt_build` (5.640 baris, sampai 22 Des, reconcile 0 beda), lalu dua pengaman:
+- Sensor `wait_telemetry` (ExternalTaskSensor, mode reschedule, cek tiap 5 menit, batas 2 jam): `dbt_build` menunggu
+  task `bronze_truck_daily_<target>` di `telemetry_daily` untuk batch yang sama. Kalau telemetri gagal atau tidak
+  datang, sensor di-skip (`soft_fail`) dan build tetap jalan, supaya shipment tetap masuk.
+- Test `assert_utilization_covers_latest_batch`: utilisasi harus sampai tanggal batch shipment terakhir. Kalau sensor
+  sampai di-skip, test ini yang membuat build merah dan `table_sla` melaporkan `GAGAL`. Disimulasikan dengan kondisi
+  pagi itu (utilisasi berhenti 21 Des, batch 22 Des): test menemukan 1 baris → merah.
+
 Celah yang disadari: kalau scheduler mati, `table_sla` tidak jalan dan tidak ada alert hari itu. Yang menangkap adalah
 alert freshness bronze besoknya (> 26 jam) dan panel heartbeat scheduler di Grafana (profile `monitoring`).
 Monitor dari luar Airflow (misalnya Cloud Monitoring di Fase 6) belum dibuat.

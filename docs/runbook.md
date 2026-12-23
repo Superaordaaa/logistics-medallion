@@ -31,7 +31,12 @@ source bronze berstatus warn (> 26 jam) atau error (> 50 jam). `raw_truck_window
 karena stream cuma jalan kalau dinyalakan manual.
 
 Task `table_sla` (setelah `dbt_build`, per target) mengirim Telegram kalau ada tabel gold `GAGAL`, `TELAT` (selesai
-setelah 06:30 WIB), atau `TIDAK_DIBANGUN`. Rerun di hari yang sama (mis. `clear` sore hari) memang akan dilaporkan
+setelah 06:30 WIB), atau `TIDAK_DIBANGUN`. Sensor `wait_telemetry` membuat `dbt_build` menunggu telemetri batch yang sama (maks 2 jam, lalu di-skip). Kalau
+`clear` seluruh run untuk batch sebelum 17 Des (belum ada run `telemetry_daily`), sensor akan menunggu 2 jam percuma.
+Untuk batch itu, atau kalau bronze sudah benar dan cuma dbt yang perlu diulang, clear dari `dbt_build` ke bawah saja:
+`airflow tasks clear logistics_medallion -s <logical> -e <logical> -t 'dbt_build$' -d -y` (dipakai 23 Des).
+
+Rerun di hari yang sama (mis. `clear` sore hari) memang akan dilaporkan
 `TELAT`; rerun batch yang batasnya lewat > 24 jam dilewati. Detail: [sla.md](sla.md#sla-data-per-tabel).
 
 **Tanggal batch vs logical date.** DAG `logistics_medallion` jalan 06:00 WIB dan memproses tanggal WIB awal interval:
