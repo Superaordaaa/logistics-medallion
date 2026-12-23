@@ -313,7 +313,95 @@ flowchart LR
 | v0.4 Optimasi BigQuery | ✅ diukur 17 Des 2026; partition opsional (ADR-0007) |
 | v0.5 Spark + Kafka | ✅ 22 Des 2026 (tag `v0.5-spark-streaming`); generator shipment mengikuti GPS + SLA rute 22 Des |
 | v0.6 GCP serverless | 🟡 persiapan selesai 22 Des (image job, landing GCS, Terraform tervalidasi); eksekusi butuh Free Trial |
-| v1.0 | ⚪ belum mulai |
+| Production-grade (Fase 7) | ✅ 23 Des 2026: contracts, lint blocking, runbook, dbt docs publik, freshness & SLA per tabel, Grafana. Sisa: silver incremental (ditunda, ADR-0001) |
+| v1.0 | ⚪ setelah v0.6 dieksekusi |
 
 ## 8. Retrospective
-*(diisi di akhir Fase 7: keputusan mana yang tepat, apa yang bakal diubah, apa yang dipelajari)*
+
+Ditulis 23 Des 2026, setelah Fase 0–5 dan Fase 7, **sebelum** Fase 6 dieksekusi di GCP. Bagian Fase 6 ditambah setelah
+itu. Semua angka di sini dari run di repo ini.
+
+### Evolusi v0 → v1
+```mermaid
+flowchart TB
+    V1["<b>v0.1 Lokal</b><br/>generator kotor → bronze<br/>dbt silver/gold di Postgres<br/>Airflow + Superset"]
+    V2["<b>v0.2 FinOps</b><br/>guard dry-run, counter<br/>proyeksi + bot Telegram"]
+    V3["<b>v0.3 BigQuery</b><br/>dbt dual-target<br/>rekonsiliasi 9 tabel"]
+    V4["<b>v0.4 Optimasi</b><br/>partition diukur,<br/>mati di sandbox"]
+    V5["<b>v0.5 Spark + Kafka</b><br/>telemetri 48 jt ping<br/>streaming exactly-once"]
+    P7["<b>Fase 7 Production-grade</b><br/>contracts, lint blocking<br/>runbook, SLA, Grafana"]
+    V6["<b>v0.6 GCP serverless</b><br/>Cloud Run Jobs, Workflows<br/>Terraform, GCS"]
+    V10["<b>v1.0</b><br/>demo end-to-end<br/>lalu terraform destroy"]
+    subgraph R1["Laptop + BigQuery sandbox (Rp0)"]
+        direction LR
+        V1 --> V2 --> V3 --> V4
+    end
+    subgraph R2["Skala & production-grade (masih Rp0)"]
+        direction LR
+        V5 --> P7
+    end
+    subgraph R3["Cloud (Free Trial)"]
+        direction LR
+        V6 --> V10
+    end
+    R1 --> R2 --> R3
+    style R1 fill:#fafafa,stroke:#ccc
+    style R2 fill:#fafafa,stroke:#ccc
+    style R3 fill:#fafafa,stroke:#ccc
+    classDef done fill:#d8f0dc,stroke:#2e7d32,color:#0f2e12
+    classDef prep fill:#fbf1cc,stroke:#b8860b,color:#3d2c00
+    classDef todo fill:#f4f4f4,stroke:#999,color:#555,stroke-dasharray:5 4
+    class V1,V2,V3,V4,V5,P7 done
+    class V6 prep
+    class V10 todo
+```
+Hijau = selesai, kuning = persiapan selesai (butuh Free Trial), abu putus-putus = belum.
+
+### Angka per 23 Des 2026
+| | |
+|---|---|
+| Data | 1 Sep–22 Des 2026: 3.349 shipment di gold, 5.640 truk-hari utilisasi, telemetri 48,4 jt ping (463 MB) |
+| dbt | 85 node (model + test), dua engine, 9 tabel gold identik di Postgres & BigQuery tiap hari |
+| BigQuery Desember | 17,90 GiB query (1,75% kuota gratis), proyeksi 25,51 GiB, simulasi biaya $0,00, storage 10,19 MiB |
+| Pola biaya | 1.492 dari 1.782 query kena **minimum 10 MB** per tabel: byte dibaca nyaris nol, yang ditagih minimumnya |
+| CI | unit test, dbt build, freshness, incremental, idempotency, incremental = full rebuild, lint, Terraform validate |
+
+### Keputusan yang terbukti tepat
+- **Bronze append-only, semua teks (ADR-0001).** Rerun, catchup, dan backfill tidak pernah butuh perbaikan data manual.
+  Fingerprint gold tetap sama setelah rerun batch lama sesudah batch baru (`a616b03d9dea`, 22 Des).
+- **Satu codebase dbt untuk dua engine (ADR-0002).** Rekonsiliasi semua baris & kolom, 0 beda, tiap hari sejak 17 Des.
+  Contracts menemukan beda tipe yang selama ini tersembunyi (`count(*)` `bigint` vs `INT64`, menit `double` vs `INT64`).
+- **FinOps sebelum migrasi (ADR-0003).** Tanpa counter, minimum 10 MB tidak akan kelihatan. Angka itu yang memutuskan
+  stream dimuat per jam (24 siklus/hari ±8% kuota) dan bukan per 15 menit (±30%).
+- **Spark cuma untuk telemetri & stream (ADR-0005).** Benchmark 7,76 jt ping: Postgres 51,0 dtk, Spark 23,9 dtk,
+  BigQuery 3,2 dtk. Spark menang dari Postgres di laptop, tapi warehouse kolumnar menang dari keduanya. Shipment
+  (±29/hari) tetap SQL.
+- **Ukur dulu, baru optimasi.** Partition (ADR-0007) dan silver incremental (ADR-0001) diukur dan **ditunda**: di sandbox
+  partisi > 60 hari dihapus, dan filter tanpa partisi menghemat 0 byte.
+
+### Yang meleset dan bakal diubah
+- **Generator shipment awalnya tidak nyambung dengan GPS.** Truk diam bisa membawa muatan. Ketahuan baru di Fase 5,
+  setelah telemetri ada; bronze shipment di-reset di dua target. Lain kali: generator semua sumber dirancang dari satu
+  simulasi sejak awal, dan test konsistensi lintas sumber (`assert_shipments_match_telemetry`) ditulis duluan.
+- **Kebutuhan ditulis sebelum diukur.** "Streaming ≤ 10 menit" tidak pernah benar: jalurnya ±20 menit ke Parquet dan
+  ±80 menit ke mart. Dibetulkan 22 Des. Angka SLA sekarang diambil dari run nyata (06:30 = rata-rata 2,6 menit + retry).
+- **Urutan antar DAG diserahkan ke jam jadwal.** 23 Des laptop tertutup sampai 09:00, tiga DAG menyusul barengan, dbt
+  selesai 3 menit sebelum telemetri masuk, dan utilisasi sehari hilang **tanpa alert**. Freshness dan SLA lolos karena
+  keduanya menilai "ada yang jalan", bukan "isinya lengkap". Sekarang ada sensor `wait_telemetry` dan test kelengkapan.
+  Lain kali: dependensi antar pipeline dibuat eksplisit sejak hari pertama.
+- **Alat otomatis dipercaya terlalu cepat.** `sqlfluff fix` sekaligus menggandakan macro Jinja; partial parse dbt diam-diam
+  melewatkan 15 test gold; trigger manual Airflow memproses interval yang salah. Ketiganya ketahuan karena hasil dicek
+  ulang (SQL hasil compile, jumlah node, logical date), bukan karena perintahnya error.
+- **`on_schema_change='fail'` di model incremental yang punya contract** membuat tiap run gagal (`numeric(28,6)` vs
+  `numeric`). Ketahuan karena build kedua dijalankan, bukan cuma build pertama.
+
+### Pelajaran
+1. Untuk data kecil di BigQuery, yang mahal adalah **jumlah query**, bukan byte. Kurangi frekuensi dan lewati query kosong.
+2. Alert harus menilai **isi data**, bukan hanya status run. Run hijau ≠ data lengkap.
+3. Lokal dulu bikin semuanya bisa dibangun ulang dari nol. Itu yang membuat reset bronze dan migrasi berani dikerjakan.
+4. Tiap klaim di README punya angka dan cara mengulangnya. Kalau tidak bisa diulang, klaimnya dihapus.
+
+### Belum dikerjakan
+- Fase 6 di GCP (butuh Free Trial): `terraform apply`, Pub/Sub, Dataproc Serverless, Looker Studio, demo, `destroy`.
+- Silver incremental: menunggu partition, yang menunggu billing.
+- Monitor dari luar Airflow: kalau scheduler mati, belum ada yang memberi tahu hari itu juga.

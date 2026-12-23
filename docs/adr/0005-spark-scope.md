@@ -1,6 +1,6 @@
 # ADR-0005: Spark hanya untuk telemetri besar & streaming
 
-**Status:** Proposed · **Tanggal:** 2026-12-14
+**Status:** Accepted (22 Des 2026, setelah Fase 5) · **Tanggal:** 2026-12-14
 
 ## Konteks
 Data shipment cuma ribuan baris per hari (sejak 22 Des 2026 malah ±115 baris bronze, ±29 shipment per hari). dbt + SQL (Postgres/BigQuery) lebih sederhana,
@@ -22,3 +22,9 @@ plus event real-time dari Kafka yang butuh windowing, watermark, dan checkpoint.
 - ✅ Satu pola ingest untuk semua sumber (landing → bronze → dbt).
 - ⚠️ Nambah komponen berat (JVM) di laptop: perlu profile terpisah & batas memori.
 - ⚠️ Dua engine transformasi (Spark & dbt): batasnya harus jelas, yaitu Spark sampai bronze/agregat harian, dbt dari silver ke atas.
+
+## Bukti (Fase 5, 21–22 Des 2026)
+- Benchmark 7,76 jt ping, query yang sama: Postgres 51,0 dtk, Spark local 23,9 dtk, BigQuery 3,2 dtk / 289 MiB
+  ([benchmark-telemetry.md](../benchmark-telemetry.md)). Spark layak untuk agregasi telemetri di laptop; shipment tetap SQL.
+- Structured Streaming lolos uji exactly-once (container dimatikan di tengah batch, lanjut dari checkpoint tanpa dobel).
+- Batas dijaga: Spark menulis sampai bronze (`raw_truck_daily`, `raw_truck_window_5m`), dbt dari silver ke atas.

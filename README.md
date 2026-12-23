@@ -21,7 +21,7 @@ dengan budget **Rp0**.
 | 4 | Optimasi BigQuery: partition/cluster diukur | ✅ Selesai |
 | 5 | Spark batch (telemetri GPS) + Kafka & Structured Streaming | ✅ Selesai |
 | 6 | Full GCP serverless (Cloud Run Jobs, Workflows, Terraform) | 🟡 Kode siap & lolos CI, belum di-deploy (butuh billing) |
-| 7 | Production-grade: contracts, lint blocking, runbook, dbt docs publik, alert freshness, SLA per tabel, metrik Grafana | 🟡 Berjalan |
+| 7 | Production-grade: contracts, lint blocking, runbook, dbt docs publik, alert freshness, SLA per tabel, metrik Grafana | ✅ Selesai (silver incremental ditunda, ADR-0001) |
 
 Detail tiap fase: [docs/PROJECT_PLAN.md](docs/PROJECT_PLAN.md)
 
@@ -141,6 +141,18 @@ Detail: [streaming/README.md](streaming/README.md)
 Unit test → load 3 hari → dbt build + test → freshness → incremental → **idempotency check**: batch yang sama dijalankan ulang,
 dan fingerprint gold harus identik; batch lama yang di-rerun setelah batch baru juga harus sama dengan bangun ulang penuh. Ada juga 1 jam streaming Kafka → Spark → bronze, dan `terraform validate` untuk `infra/`.
 SQL lint (`sqlfluff`) blocking: model yang nggak rapi bikin CI merah.
+
+## Retrospektif
+
+![Evolusi arsitektur v0 → v1](docs/img/evolusi.png)
+
+Ringkasnya (lengkap dengan angka di [docs/architecture](docs/architecture/README.md#8-retrospective)):
+- **Tepat:** bronze append-only bikin rerun & backfill aman; satu codebase dbt untuk dua engine, dicocokkan tiap hari;
+  FinOps dibangun duluan, jadi ketahuan 1.492 dari 1.782 query BigQuery bulan ini ditagih minimum 10 MB.
+- **Meleset:** generator shipment awalnya tidak nyambung dengan GPS; target "streaming ≤ 10 menit" ditulis sebelum
+  diukur; urutan antar DAG diserahkan ke jam jadwal sampai utilisasi sehari hilang tanpa alert (23 Des).
+- **Pelajaran:** di BigQuery data kecil, yang mahal jumlah query, bukan byte; alert harus menilai isi data, bukan cuma
+  status run.
 
 ## Data kotor yang sengaja dibuat
 | Masalah | Ditangani di |
