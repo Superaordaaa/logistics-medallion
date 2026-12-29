@@ -1,6 +1,8 @@
-# generate → load → dbt di Cloud Run Job yang sama, dengan argumen berbeda.
-# Tanggal batch dihitung sekali di sini supaya ketiga langkah pasti memakai tanggal yang sama
+# generate → load → telemetri (generate → Spark di Dataproc Serverless → load) → dbt.
+# Langkah non-Spark jalan di Cloud Run Job yang sama dengan argumen berbeda.
+# Tanggal batch dihitung sekali di sini supaya semua langkah pasti memakai tanggal yang sama
 # (default: kemarin menurut WIB). Jalankan manual: gcloud workflows run pipeline-daily --data='{"date":"2026-12-21"}'
+# Urutan berurutan ini juga menutup insiden 23 Des secara struktural: dbt baru jalan setelah telemetri termuat.
 main:
   params: [args]
   steps:
@@ -9,15 +11,59 @@ main:
           - job: ${sys.get_env("JOB_NAME")}
           - yesterday: ${text.substring(time.format(sys.now() - 86400, "Asia/Jakarta"), 0, 10)}
           - batch_date: ${default(map.get(args, "date"), yesterday)}
+          - bucket: ${sys.get_env("BUCKET")}
+          - region: ${sys.get_env("REGION")}
+          - project: ${sys.get_env("GOOGLE_CLOUD_PROJECT_ID")}
+          # Jadwal 06:00 & 18:00 memproses tanggal yang sama: batchId harus unik per eksekusi, bukan per tanggal
+          - spark_batch_id: ${"telemetry-" + text.replace_all(batch_date, "-", "") + "-" + text.substring(sys.get_env("GOOGLE_CLOUD_WORKFLOW_EXECUTION_ID"), 0, 8)}
     - generate:
         call: run_step
         args: {job: "${job}", step_args: ["generate", "--date", "${batch_date}"]}
     - load:
         call: run_step
         args: {job: "${job}", step_args: ["load", "--date", "${batch_date}"]}
+    - telemetry_generate:
+        call: run_step
+        args: {job: "${job}", step_args: ["telemetry-generate", "--date", "${batch_date}"]}
+    - spark_telemetry:
+        # Skrip & cek kunci jawaban sama dengan DAG telemetry_daily di laptop (--check gagal = batch FAILED)
+        call: googleapis.dataproc.v1.projects.locations.batches.create
+        args:
+          parent: ${"projects/" + project + "/locations/" + region}
+          batchId: ${spark_batch_id}
+          body:
+            pysparkBatch:
+              mainPythonFileUri: ${"gs://" + bucket + "/code/spark/telemetry_daily.py"}
+              pythonFileUris: ['${"gs://" + bucket + "/code/spark/telemetry_clean.py"}']
+              args: ["--start", "${batch_date}", "--check", '${"--src=gs://" + bucket + "/telemetry"}', '${"--out=gs://" + bucket + "/telemetry_daily"}']
+            runtimeConfig:
+              version: "2.2"
+              properties:
+                # Ukuran minimum = kuota Free Trial (12 vCPU): jangan biarkan autoscaling menambah executor
+                spark.driver.cores: "4"
+                spark.executor.cores: "4"
+                spark.executor.instances: "2"
+                spark.dynamicAllocation.maxExecutors: "2"
+                spark.dataproc.driver.disk.size: "250g"
+                spark.dataproc.executor.disk.size: "250g"
+            environmentConfig:
+              executionConfig:
+                serviceAccount: ${sys.get_env("SPARK_SA")}
+                subnetworkUri: ${sys.get_env("SUBNET")}
+                stagingBucket: ${bucket}
+          connector_params:
+            timeout: 1800
+        result: spark_batch
+    - check_spark:
+        switch:
+          - condition: ${map.get(spark_batch, "state") != "SUCCEEDED"}
+            raise: '${"Spark telemetry_daily tidak sukses, state " + string(map.get(spark_batch, "state"))}'
+    - telemetry_load:
+        call: run_step
+        args: {job: "${job}", step_args: ["telemetry-load", "--date", "${batch_date}"]}
     - dbt:
         call: run_step
-        # daily_batch: tanpa turunan telemetri/stream sampai bronze-nya ada di cloud (dbt/logistics_dwh/selectors.yml)
+        # daily_batch: tanpa turunan stream sampai bronze-nya ada di cloud (dbt/logistics_dwh/selectors.yml)
         args: {job: "${job}", step_args: ["dbt", "--selector", "daily_batch"]}
     - done:
         return: ${"batch " + batch_date + " selesai"}

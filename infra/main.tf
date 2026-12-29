@@ -12,6 +12,8 @@ locals {
     "iam.googleapis.com",
     "billingbudgets.googleapis.com",
     "monitoring.googleapis.com",
+    "compute.googleapis.com", # jaringan untuk Dataproc Serverless
+    "dataproc.googleapis.com",
   ]
   image = "${var.region}-docker.pkg.dev/${var.project_id}/${google_artifact_registry_repository.job.repository_id}/job:${var.image_tag}"
 }
@@ -31,8 +33,13 @@ resource "google_storage_bucket" "landing" {
   public_access_prevention    = "enforced"
   force_destroy               = true # terraform destroy ikut menghapus isi bucket
 
+  # Hanya folder data yang dihapus otomatis. code/ (skrip Spark) dan staging Dataproc tidak boleh ikut hilang
+  # di hari ke-30, kalau tidak run terjadwal mulai gagal.
   lifecycle_rule {
-    condition { age = 30 }
+    condition {
+      age            = 30
+      matches_prefix = ["landing/", "telemetry/", "telemetry_daily/"]
+    }
     action { type = "Delete" }
   }
   depends_on = [google_project_service.apis]
@@ -150,6 +157,14 @@ resource "google_cloud_run_v2_job" "pipeline" {
           value = "gs://${google_storage_bucket.landing.name}/landing"
         }
         env {
+          name  = "TELEMETRY_DIR"
+          value = "gs://${google_storage_bucket.landing.name}/telemetry"
+        }
+        env {
+          name  = "TELEMETRY_DAILY_DIR"
+          value = "gs://${google_storage_bucket.landing.name}/telemetry_daily"
+        }
+        env {
           name  = "DWH_TARGET"
           value = "bq"
         }
@@ -178,6 +193,10 @@ resource "google_workflows_workflow" "daily" {
   source_contents = file("${path.module}/workflow.yaml")
   user_env_vars = {
     JOB_NAME = google_cloud_run_v2_job.pipeline.id
+    BUCKET   = google_storage_bucket.landing.name
+    REGION   = var.region
+    SPARK_SA = google_service_account.spark.email
+    SUBNET   = google_compute_subnetwork.dataproc.id
   }
   depends_on = [google_project_service.apis]
 }
@@ -234,3 +253,72 @@ resource "google_billing_budget" "monthly" {
 }
 
 data "google_project" "this" {}
+
+# ---------- Spark telemetri: Dataproc Serverless (ADR-0005: Spark hanya untuk telemetri) ----------
+# Tidak ada cluster yang menyala: Workflows membuat satu batch per run, batch hilang setelah selesai.
+# Kuota Free Trial CPUS_ALL_REGIONS = 12 = ukuran minimum batch (driver 4 + 2 executor x 4 vCPU),
+# jadi properti di workflow.yaml mengunci 2 executor dan hanya satu batch boleh jalan sekaligus.
+
+resource "google_compute_network" "dataproc" {
+  name                    = "dataproc"
+  auto_create_subnetworks = false
+  depends_on              = [google_project_service.apis]
+}
+
+resource "google_compute_subnetwork" "dataproc" {
+  name                     = "dataproc-${var.region}"
+  region                   = var.region
+  network                  = google_compute_network.dataproc.id
+  ip_cidr_range            = "10.10.0.0/24"
+  private_ip_google_access = true # worker tanpa IP publik tetap bisa ke GCS
+}
+
+# Dataproc Serverless mewajibkan node di subnet bisa saling bicara (driver <-> executor)
+resource "google_compute_firewall" "dataproc_internal" {
+  name          = "dataproc-internal"
+  network       = google_compute_network.dataproc.id
+  direction     = "INGRESS"
+  source_ranges = [google_compute_subnetwork.dataproc.ip_cidr_range]
+  allow { protocol = "all" }
+}
+
+resource "google_service_account" "spark" {
+  account_id   = "pipeline-spark"
+  display_name = "Spark telemetri di Dataproc Serverless"
+  depends_on   = [google_project_service.apis]
+}
+
+# Tanpa SA eksplisit, batch memakai Compute default SA (Editor seluruh project)
+resource "google_project_iam_member" "spark_worker" {
+  project = var.project_id
+  role    = "roles/dataproc.worker"
+  member  = "serviceAccount:${google_service_account.spark.email}"
+}
+
+resource "google_storage_bucket_iam_member" "spark_bucket" {
+  bucket = google_storage_bucket.landing.name
+  role   = "roles/storage.objectAdmin"
+  member = "serviceAccount:${google_service_account.spark.email}"
+}
+
+resource "google_project_iam_member" "workflow_creates_batches" {
+  project = var.project_id
+  role    = "roles/dataproc.editor"
+  member  = "serviceAccount:${google_service_account.workflow.email}"
+}
+
+resource "google_service_account_iam_member" "workflow_acts_as_spark" {
+  service_account_id = google_service_account.spark.name
+  role               = "roles/iam.serviceAccountUser"
+  member             = "serviceAccount:${google_service_account.workflow.email}"
+}
+
+# Skrip Spark yang sama dengan yang dipakai DAG telemetry_daily di laptop
+resource "google_storage_bucket_object" "spark" {
+  for_each = toset(["telemetry_daily.py", "telemetry_clean.py"])
+  bucket   = google_storage_bucket.landing.name
+  name     = "code/spark/${each.value}"
+  source   = "${path.module}/../spark/${each.value}"
+  # tanpa ini, isi skrip yang berubah tidak terdeteksi sebagai perubahan
+  source_md5hash = filemd5("${path.module}/../spark/${each.value}")
+}

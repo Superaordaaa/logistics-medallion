@@ -60,3 +60,34 @@ def download_batch(uri: str, batch_date: str, local_root: str, entities: list[st
             raise FileNotFoundError(f"gs://{bucket_name}/{name} tidak ada (langkah generate belum jalan?)")
         blob.download_to_filename(str(dest / f"{e}.csv"))
     return local_root
+
+
+def upload_dir(local_dir: str, uri: str) -> list[str]:
+    """Unggah semua file di bawah local_dir (rekursif) ke <uri>/<path relatif>. Dipakai telemetri Parquet
+    (pings/dt=.../pings.parquet), yang bukan CSV per entitas seperti upload_batch."""
+    bucket_name, prefix = split_uri(uri)
+    bucket = _client().bucket(bucket_name)
+    out = []
+    root = Path(local_dir)
+    for f in sorted(x for x in root.rglob("*") if x.is_file()):
+        name = "/".join(p for p in (prefix, f.relative_to(root).as_posix()) if p)
+        bucket.blob(name).upload_from_filename(str(f))
+        out.append(f"gs://{bucket_name}/{name}")
+    return out
+
+
+def download_prefix(uri: str, local_dir: str) -> list[Path]:
+    """Unduh semua objek di bawah <uri>/ ke local_dir dengan path relatif yang sama. Return file yang diunduh.
+    Marker _SUCCESS dari Spark ikut terunduh; pembaca Parquet hanya mengambil *.parquet."""
+    bucket_name, prefix = split_uri(uri)
+    client = _client()
+    out = []
+    for blob in client.list_blobs(bucket_name, prefix=f"{prefix}/" if prefix else None):
+        if blob.name.endswith("/"):
+            continue
+        rel = blob.name[len(prefix):].lstrip("/") if prefix else blob.name
+        dest = Path(local_dir) / rel
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        blob.download_to_filename(str(dest))
+        out.append(dest)
+    return out
