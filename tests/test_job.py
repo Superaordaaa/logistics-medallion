@@ -129,3 +129,22 @@ def test_telemetry_load_fails_clearly_when_spark_did_not_run(monkeypatch):
     monkeypatch.setattr(landing, "_client", lambda: FakeClient({}))
     with pytest.raises(FileNotFoundError, match="Spark telemetry_daily belum jalan"):
         run.main(["telemetry-load", "--date", "2026-12-10", "--telemetry-daily", "gs://bkt/telemetry_daily"])
+
+
+def test_stream_load_downloads_sink_then_uses_normal_loader(monkeypatch):
+    from job import landing
+
+    store = {"stream/truck_window_5m/_spark_metadata/0": b"v1\n",
+             "stream/truck_window_5m/dt=2026-12-21/part-0.parquet": b"p"}
+    monkeypatch.setattr(landing, "_client", lambda: FakeClient(store))
+    seen = {}
+
+    def fake_load(target, sink_dir):
+        from pathlib import Path
+        seen.update(target=target, files=sorted(p.relative_to(sink_dir).as_posix()
+                                                for p in Path(sink_dir).rglob("*") if p.is_file()))
+        return 0
+
+    monkeypatch.setattr("loader.load_truck_windows.load_truck_windows", fake_load)
+    assert run.main(["stream-load", "--stream-sink", "gs://bkt/stream/truck_window_5m", "--target", "bq"]) == 0
+    assert seen == {"target": "bq", "files": ["_spark_metadata/0", "dt=2026-12-21/part-0.parquet"]}

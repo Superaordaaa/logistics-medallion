@@ -1,0 +1,57 @@
+# Demo stream (manual, tanpa jadwal): Pub/Sub → GCS → Spark Structured Streaming di Dataproc Serverless → bronze → dbt.
+# Pengganti Kafka lokal di cloud (include/streaming/pubsub.py). Jalankan, misalnya:
+#   gcloud workflows run stream-demo --location us-central1 --data='{"date":"2026-12-21","start":"05:00","end":"07:00"}'
+# Jangan jalankan bersamaan dengan pipeline-daily: keduanya butuh batch Dataproc 12 vCPU = seluruh kuota Free Trial.
+main:
+  params: [args]
+  steps:
+    - init:
+        assign:
+          - job: ${sys.get_env("JOB_NAME")}
+          - bucket: ${sys.get_env("BUCKET")}
+          - region: ${sys.get_env("REGION")}
+          - project: ${sys.get_env("GOOGLE_CLOUD_PROJECT_ID")}
+          - day: ${map.get(args, "date")}
+          - start: ${default(map.get(args, "start"), "05:00")}
+          - end: ${default(map.get(args, "end"), "07:00")}
+          - spark_batch_id: ${"stream-" + text.replace_all(day, "-", "") + "-" + text.substring(sys.get_env("GOOGLE_CLOUD_WORKFLOW_EXECUTION_ID"), 0, 8)}
+    - produce:
+        call: run_step
+        args: {job: "${job}", step_args: ["stream-produce", "--date", "${day}", "--start", "${start}", "--end", "${end}"]}
+    - pull:
+        # ack baru dikirim setelah semua file NDJSON aman di GCS
+        call: run_step
+        args: {job: "${job}", step_args: ["stream-pull"]}
+    - spark_stream:
+        # Skrip streaming yang sama dengan laptop; checkpoint di GCS membuat file yang sudah diproses tidak dibaca ulang
+        call: run_spark_batch
+        args:
+          parent: ${"projects/" + project + "/locations/" + region}
+          batch_id: ${spark_batch_id}
+          body:
+            pysparkBatch:
+              mainPythonFileUri: ${"gs://" + bucket + "/code/spark/stream_truck_events.py"}
+              pythonFileUris: ['${"gs://" + bucket + "/code/spark/telemetry_clean.py"}']
+              args: ["--source", "files", "--available-now", '${"--input=gs://" + bucket + "/stream/raw"}', '${"--out=gs://" + bucket + "/stream/truck_window_5m"}', '${"--checkpoint=gs://" + bucket + "/stream/checkpoints/truck_window_5m"}']
+            runtimeConfig:
+              version: "2.2"
+              properties:
+                spark.driver.cores: "4"
+                spark.executor.cores: "4"
+                spark.executor.instances: "2"
+                spark.dynamicAllocation.maxExecutors: "2"
+                spark.dataproc.driver.disk.size: "250g"
+                spark.dataproc.executor.disk.size: "250g"
+            environmentConfig:
+              executionConfig:
+                serviceAccount: ${sys.get_env("SPARK_SA")}
+                subnetworkUri: ${sys.get_env("SUBNET")}
+                stagingBucket: ${bucket}
+    - load:
+        call: run_step
+        args: {job: "${job}", step_args: ["stream-load"]}
+    - dbt:
+        call: run_step
+        args: {job: "${job}", step_args: ["dbt", "--select", "stg_truck_window_5m+"]}
+    - done:
+        return: ${"stream " + day + " " + start + "-" + end + " selesai"}

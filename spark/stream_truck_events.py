@@ -12,6 +12,10 @@ Alur per micro-batch:
     --master "local[4]" --driver-memory 2g \\
     --packages org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.3 --conf spark.jars.ivy=/opt/data/.ivy2 \\
     /opt/spark-jobs/stream_truck_events.py [--trigger "5 minutes" | --available-now --max-offsets 1000]
+
+Fase 6 (GCP): --source files --input gs://.../stream/raw membaca NDJSON hasil jembatan Pub/Sub
+(include/streaming/pubsub.py), satu file per micro-batch. Jam kirim simulasi diambil dari field sent_at,
+pengganti timestamp pesan Kafka. Logika watermark/dedupe/window di bawah sama persis untuk kedua source.
 """
 import argparse
 import json
@@ -43,22 +47,32 @@ ap.add_argument("--checkpoint", default="/opt/data/streaming/checkpoints/truck_w
 ap.add_argument("--trigger", default="5 minutes", help="jeda antar micro-batch (waktu nyata)")
 ap.add_argument("--available-now", action="store_true", help="proses semua yang sudah ada di topic, lalu berhenti")
 ap.add_argument("--max-offsets", type=int, help="batas pesan per micro-batch (maxOffsetsPerTrigger)")
+ap.add_argument("--source", choices=["kafka", "files"], default="kafka")
+ap.add_argument("--input", help="--source files: folder NDJSON (satu file = satu micro-batch)")
 a = ap.parse_args()
 
 spark = get_spark("stream_truck_events")
 spark.conf.set("spark.sql.shuffle.partitions", "4")   # default 200: terlalu banyak task untuk ±1000 event per batch
 
-reader = (spark.readStream.format("kafka")
-          .option("kafka.bootstrap.servers", a.bootstrap)
-          .option("subscribe", a.topic)
-          .option("startingOffsets", "earliest"))   # cuma dipakai saat checkpoint belum ada
-if a.max_offsets:
-    reader = reader.option("maxOffsetsPerTrigger", a.max_offsets)
+if a.source == "kafka":
+    reader = (spark.readStream.format("kafka")
+              .option("kafka.bootstrap.servers", a.bootstrap)
+              .option("subscribe", a.topic)
+              .option("startingOffsets", "earliest"))   # cuma dipakai saat checkpoint belum ada
+    if a.max_offsets:
+        reader = reader.option("maxOffsetsPerTrigger", a.max_offsets)
+    raw = (reader.load()
+           .select(F.from_json(F.col("value").cast("string"), EVENT_SCHEMA).alias("e"),
+                   F.col("timestamp").alias("kafka_ts"))   # = jam simulasi saat dikirim producer
+           .select("e.*", "kafka_ts"))
+else:
+    raw = (spark.readStream.schema(StructType(EVENT_SCHEMA.fields + [StructField("sent_at", StringType())]))
+           .option("maxFilesPerTrigger", 1)                # 1 file (1000 event) = 1 micro-batch, setara --max-offsets 1000
+           .json(a.input)
+           .withColumn("kafka_ts", F.to_timestamp("sent_at"))
+           .drop("sent_at"))
 
-events = (reader.load()
-          .select(F.from_json(F.col("value").cast("string"), EVENT_SCHEMA).alias("e"),
-                  F.col("timestamp").alias("kafka_ts"))   # = jam simulasi saat dikirim producer
-          .select("e.*", "kafka_ts")
+events = (raw
           .filter(F.col("event_id").isNotNull())            # JSON rusak → semua kolom null → buang
           .withColumn("event_ts", F.to_timestamp("event_ts"))
           .withColumn("late_secs", F.unix_timestamp("kafka_ts") - F.unix_timestamp("event_ts")))

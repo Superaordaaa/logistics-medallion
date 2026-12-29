@@ -5,3 +5,4 @@ google-cloud-bigquery
 psycopg2-binary
 google-cloud-storage
 pyarrow  # telemetri Parquet: generator.telemetry & loader.load_telemetry
+google-cloud-pubsub  # Fase 6: stream truk (streaming.pubsub)

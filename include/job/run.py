@@ -6,7 +6,11 @@
   python -m job.run telemetry-generate --date 2026-12-21   # ping GPS kotor + kunci jawaban → TELEMETRY_DIR
   python -m job.run telemetry-load     --date 2026-12-21   # output Spark (TELEMETRY_DAILY_DIR) → bronze.raw_truck_daily
 
-Di GCP, Spark telemetry_daily sendiri jalan di Dataproc Serverless (dipanggil Workflows di antara dua langkah
+  python -m job.run stream-produce --date 2026-12-21 --start 05:00 --end 07:00   # event truk → topic Pub/Sub
+  python -m job.run stream-pull                                                # subscription → NDJSON di GCS
+  python -m job.run stream-load                                                # window 5 menit (Spark) → bronze
+
+Di GCP, Spark telemetry_daily dan stream_truck_events sendiri jalan di Dataproc Serverless (dipanggil Workflows di antara dua langkah
 telemetri di atas). Image ini tidak berisi Spark.
 
 --landing (atau env LANDING_DIR) boleh folder lokal atau gs://bucket/prefix (job/landing.py).
@@ -82,6 +86,35 @@ def telemetry_load(batch_date: str, daily_dir: str, target: str) -> None:
         load_truck_daily(batch_date, None, target, daily_dir=tmp)
 
 
+def stream_produce(batch_date: str, start: str, end: str, topic: str) -> None:
+    from streaming.pubsub import publish
+
+    n = publish(dt.date.fromisoformat(batch_date), dt.time.fromisoformat(start), dt.time.fromisoformat(end), topic)
+    print(f"{n} event ke {topic} ({batch_date} {start}-{end})")
+
+
+def stream_pull(subscription: str, raw_dir: str) -> None:
+    from streaming.pubsub import pull_to_files
+
+    run_id = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%S")
+    n, files = pull_to_files(subscription, raw_dir, run_id)
+    print(f"{n} pesan dari {subscription} → {files} file di {raw_dir}")
+
+
+def stream_load(sink_dir: str, target: str) -> None:
+    """Sink Spark (Parquet + log _spark_metadata) diunduh utuh, lalu loader biasa: file yang sudah ada di
+    _source_file bronze dilewati, jadi aman diulang walau container Cloud Run selalu mulai kosong."""
+    from loader.load_truck_windows import load_truck_windows
+
+    if not landing_mod.is_gcs(sink_dir):
+        load_truck_windows(target, sink_dir=sink_dir)
+        return
+    with tempfile.TemporaryDirectory() as tmp:
+        local = f"{tmp}/truck_window_5m"
+        landing_mod.download_prefix(sink_dir, local)
+        load_truck_windows(target, sink_dir=local)
+
+
 def dbt_build(target: str, extra: list[str]) -> int:
     cmd = ["dbt", "build", "--profiles-dir", DBT_DIR, "--project-dir", DBT_DIR, "--target", target, *extra]
     print("+", " ".join(cmd), flush=True)
@@ -90,7 +123,8 @@ def dbt_build(target: str, extra: list[str]) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("step", choices=["generate", "load", "dbt", "telemetry-generate", "telemetry-load"])
+    ap.add_argument("step", choices=["generate", "load", "dbt", "telemetry-generate", "telemetry-load",
+                                     "stream-produce", "stream-pull", "stream-load"])
     ap.add_argument("--date", help="YYYY-MM-DD, default kemarin (WIB)")
     ap.add_argument("--landing", default=os.getenv("LANDING_DIR", "/data/landing"), help="folder lokal atau gs://bucket/prefix")
     ap.add_argument("--target", default=os.getenv("DWH_TARGET", "bq"), choices=["local", "bq"])
@@ -98,6 +132,12 @@ def main(argv: list[str] | None = None) -> int:
                     help="input Spark: <dir>/pings & <dir>/truth (lokal atau gs://)")
     ap.add_argument("--telemetry-daily", default=os.getenv("TELEMETRY_DAILY_DIR", "/data/telemetry_daily"),
                     help="output Spark telemetry_daily: <dir>/dt=YYYY-MM-DD/*.parquet")
+    ap.add_argument("--start", default="05:00", help="stream-produce: jam awal event_ts")
+    ap.add_argument("--end", default="07:00", help="stream-produce: jam akhir event_ts (eksklusif)")
+    ap.add_argument("--topic", default=os.getenv("PUBSUB_TOPIC"), help="projects/<p>/topics/<t>")
+    ap.add_argument("--subscription", default=os.getenv("PUBSUB_SUBSCRIPTION"), help="projects/<p>/subscriptions/<s>")
+    ap.add_argument("--stream-raw", default=os.getenv("STREAM_RAW_DIR", "/data/stream/raw"))
+    ap.add_argument("--stream-sink", default=os.getenv("STREAM_SINK_DIR", "/data/stream/truck_window_5m"))
     a, extra = ap.parse_known_args(argv)
     batch_date = a.date or default_batch_date()
     if a.step == "generate":
@@ -108,6 +148,12 @@ def main(argv: list[str] | None = None) -> int:
         telemetry_generate(batch_date, a.telemetry)
     elif a.step == "telemetry-load":
         telemetry_load(batch_date, a.telemetry_daily, a.target)
+    elif a.step == "stream-produce":
+        stream_produce(batch_date, a.start, a.end, a.topic)
+    elif a.step == "stream-pull":
+        stream_pull(a.subscription, a.stream_raw)
+    elif a.step == "stream-load":
+        stream_load(a.stream_sink, a.target)
     else:
         return dbt_build(a.target, extra)
     return 0

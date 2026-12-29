@@ -14,6 +14,7 @@ locals {
     "monitoring.googleapis.com",
     "compute.googleapis.com", # jaringan untuk Dataproc Serverless
     "dataproc.googleapis.com",
+    "pubsub.googleapis.com", # stream truk (pengganti Kafka lokal)
   ]
   image = "${var.region}-docker.pkg.dev/${var.project_id}/${google_artifact_registry_repository.job.repository_id}/job:${var.image_tag}"
 }
@@ -38,7 +39,7 @@ resource "google_storage_bucket" "landing" {
   lifecycle_rule {
     condition {
       age            = 30
-      matches_prefix = ["landing/", "telemetry/", "telemetry_daily/"]
+      matches_prefix = ["landing/", "telemetry/", "telemetry_daily/", "stream/raw/"]
     }
     action { type = "Delete" }
   }
@@ -165,6 +166,22 @@ resource "google_cloud_run_v2_job" "pipeline" {
           value = "gs://${google_storage_bucket.landing.name}/telemetry_daily"
         }
         env {
+          name  = "PUBSUB_TOPIC"
+          value = google_pubsub_topic.truck_events.id
+        }
+        env {
+          name  = "PUBSUB_SUBSCRIPTION"
+          value = google_pubsub_subscription.truck_events.id
+        }
+        env {
+          name  = "STREAM_RAW_DIR"
+          value = "gs://${google_storage_bucket.landing.name}/stream/raw"
+        }
+        env {
+          name  = "STREAM_SINK_DIR"
+          value = "gs://${google_storage_bucket.landing.name}/stream/truck_window_5m"
+        }
+        env {
           name  = "DWH_TARGET"
           value = "bq"
         }
@@ -190,7 +207,7 @@ resource "google_workflows_workflow" "daily" {
   name            = "pipeline-daily"
   region          = var.region
   service_account = google_service_account.workflow.id
-  source_contents = file("${path.module}/workflow.yaml")
+  source_contents = "${file("${path.module}/workflow.yaml")}\n${file("${path.module}/workflow_lib.yaml")}"
   user_env_vars = {
     JOB_NAME = google_cloud_run_v2_job.pipeline.id
     BUCKET   = google_storage_bucket.landing.name
@@ -318,10 +335,57 @@ resource "google_service_account_iam_member" "workflow_acts_as_spark" {
 
 # Skrip Spark yang sama dengan yang dipakai DAG telemetry_daily di laptop
 resource "google_storage_bucket_object" "spark" {
-  for_each = toset(["telemetry_daily.py", "telemetry_clean.py"])
+  for_each = toset(["telemetry_daily.py", "telemetry_clean.py", "stream_truck_events.py"])
   bucket   = google_storage_bucket.landing.name
   name     = "code/spark/${each.value}"
   source   = "${path.module}/../spark/${each.value}"
   # tanpa ini, isi skrip yang berubah tidak terdeteksi sebagai perubahan
   source_md5hash = filemd5("${path.module}/../spark/${each.value}")
+}
+
+# ---------- Stream truk: Pub/Sub → GCS → Spark Structured Streaming (Dataproc Serverless) ----------
+# Spark tidak punya source untuk Pub/Sub standar, jadi langkah stream-pull menulis pesan ke GCS sebagai NDJSON
+# (include/streaming/pubsub.py). Workflow stream-demo dijalankan manual; tidak ada yang menyala terus.
+
+resource "google_pubsub_topic" "truck_events" {
+  name                       = "truck-events"
+  message_retention_duration = "604800s" # 7 hari, sama dengan retensi topic Kafka lokal
+  depends_on                 = [google_project_service.apis]
+}
+
+resource "google_pubsub_subscription" "truck_events" {
+  name                       = "truck-events-pull"
+  topic                      = google_pubsub_topic.truck_events.id
+  ack_deadline_seconds       = 600 # pull semua pesan dulu, ack setelah file terunggah
+  message_retention_duration = "604800s"
+  expiration_policy {
+    ttl = "" # default: subscription yang diam 31 hari dihapus Google
+  }
+}
+
+resource "google_pubsub_topic_iam_member" "job_publishes" {
+  topic  = google_pubsub_topic.truck_events.id
+  role   = "roles/pubsub.publisher"
+  member = "serviceAccount:${google_service_account.job.email}"
+}
+
+resource "google_pubsub_subscription_iam_member" "job_subscribes" {
+  subscription = google_pubsub_subscription.truck_events.id
+  role         = "roles/pubsub.subscriber"
+  member       = "serviceAccount:${google_service_account.job.email}"
+}
+
+resource "google_workflows_workflow" "stream_demo" {
+  name            = "stream-demo"
+  region          = var.region
+  service_account = google_service_account.workflow.id
+  source_contents = "${file("${path.module}/workflow_stream.yaml")}\n${file("${path.module}/workflow_lib.yaml")}"
+  user_env_vars = {
+    JOB_NAME = google_cloud_run_v2_job.pipeline.id
+    BUCKET   = google_storage_bucket.landing.name
+    REGION   = var.region
+    SPARK_SA = google_service_account.spark.email
+    SUBNET   = google_compute_subnetwork.dataproc.id
+  }
+  depends_on = [google_project_service.apis]
 }
