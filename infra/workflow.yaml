@@ -26,11 +26,12 @@ main:
         call: run_step
         args: {job: "${job}", step_args: ["telemetry-generate", "--date", "${batch_date}"]}
     - spark_telemetry:
-        # Skrip & cek kunci jawaban sama dengan DAG telemetry_daily di laptop (--check gagal = batch FAILED)
-        call: googleapis.dataproc.v1.projects.locations.batches.create
+        # Workflows belum punya connector untuk Dataproc Batches: REST API langsung, lalu polling status.
+        # Skrip & cek kunci jawaban sama dengan DAG telemetry_daily di laptop (--check gagal = batch FAILED).
+        call: run_spark_batch
         args:
           parent: ${"projects/" + project + "/locations/" + region}
-          batchId: ${spark_batch_id}
+          batch_id: ${spark_batch_id}
           body:
             pysparkBatch:
               mainPythonFileUri: ${"gs://" + bucket + "/code/spark/telemetry_daily.py"}
@@ -51,13 +52,6 @@ main:
                 serviceAccount: ${sys.get_env("SPARK_SA")}
                 subnetworkUri: ${sys.get_env("SUBNET")}
                 stagingBucket: ${bucket}
-          connector_params:
-            timeout: 1800
-        result: spark_batch
-    - check_spark:
-        switch:
-          - condition: ${map.get(spark_batch, "state") != "SUCCEEDED"}
-            raise: '${"Spark telemetry_daily tidak sukses, state " + string(map.get(spark_batch, "state"))}'
     - telemetry_load:
         call: run_step
         args: {job: "${job}", step_args: ["telemetry-load", "--date", "${batch_date}"]}
@@ -82,3 +76,38 @@ run_step:
                 - args: ${step_args}
           connector_params:
             timeout: 1800
+
+run_spark_batch:
+  params: [parent, batch_id, body]
+  steps:
+    - create:
+        call: http.post
+        args:
+          url: ${"https://dataproc.googleapis.com/v1/" + parent + "/batches?batchId=" + batch_id}
+          auth: {type: OAuth2}
+          body: ${body}
+    - init_poll:
+        assign:
+          - polls: 0
+    - poll:
+        call: http.get
+        args:
+          url: ${"https://dataproc.googleapis.com/v1/" + parent + "/batches/" + batch_id}
+          auth: {type: OAuth2}
+        result: batch
+    - check:
+        switch:
+          - condition: ${batch.body.state == "SUCCEEDED"}
+            return: ${batch.body}
+          - condition: ${batch.body.state == "FAILED" or batch.body.state == "CANCELLED"}
+            raise: '${"Spark telemetry_daily " + batch.body.state + ", lihat gcloud dataproc batches describe " + batch_id}'
+          - condition: ${polls >= 60}
+            raise: '${"Spark telemetry_daily belum selesai setelah 30 menit, state " + batch.body.state}'
+    - wait:
+        call: sys.sleep
+        args:
+          seconds: 30
+    - next_poll:
+        assign:
+          - polls: ${polls + 1}
+        next: poll
