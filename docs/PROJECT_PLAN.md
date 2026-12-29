@@ -187,7 +187,13 @@ Eksekusi (Free Trial):
   harus di-enable manual sebelum `plan`, dan budget harus pakai mata uang billing account (IDR), lihat `infra/README.md`)
 - [x] Workflows: generate → load → dbt build, dijadwal harian
   (29 Des: run manual batch 28 Des sukses 5 menit 26 detik, gold 7 tabel; scheduler 06:00 WIB dinyalakan)
-- [ ] Ganti Kafka lokal → **Pub/Sub** (topic + subscription pull, micro-batch tetap)
+- [x] Ganti Kafka lokal → **Pub/Sub** (topic + subscription pull, micro-batch tetap)
+  (29 Des: Spark tidak punya source untuk Pub/Sub standar dan connector Pub/Sub Lite sudah dimatikan, jadi
+  `stream-pull` menjembatani ke NDJSON di GCS (1000 event per file, urut jam kirim, ack setelah upload), lalu
+  skrip streaming yang sama membaca file itu di Dataproc Serverless (`--source files`, 1 file = 1 micro-batch).
+  Workflow `stream-demo` manual. 21 Des 05:00–07:00: 630 window seperti Kafka; ping 18.888 vs 18.894 karena event
+  telat > 10 menit yang dibuang watermark 12 vs 11 dari 47 (batas micro-batch beda), keduanya dalam batas kunci
+  jawaban. Batch Spark 1.540 DCU-detik, ±$0,03)
 - [x] Job Spark telemetri → **Dataproc Serverless** (bayar per batch, data di GCS, output ke BigQuery via spark-bigquery connector). Jalankan beberapa kali buat demo + catat biaya per run
   (29 Des: output tetap Parquet di GCS lalu `telemetry-load` di Cloud Run, bukan spark-bigquery connector, supaya
   bronze tetap dapat kolom metadata ADR-0001 dan skripnya sama persis dengan versi laptop. Batch 28 Des: `CEK LOLOS`

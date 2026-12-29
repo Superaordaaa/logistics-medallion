@@ -74,6 +74,21 @@ cluster yang menyala; tiap run membuat satu batch yang hilang setelah selesai.
   (±$0,02 dari kredit), `fct_truck_utilization` sama persis dengan Postgres laptop.
 - Lihat log driver: `gcloud dataproc batches describe <batchId> --region us-central1` → `runtimeInfo.outputUri`.
 
+## Demo stream: Pub/Sub → GCS → Spark Structured Streaming
+Workflow `stream-demo` (manual, tanpa jadwal): `stream-produce` → `stream-pull` → batch Spark
+`stream_truck_events.py --source files` → `stream-load` → `dbt --select stg_truck_window_5m+`. Detail rancangan
+dan hasil di `streaming/README.md`.
+
+```bash
+gcloud workflows run stream-demo --location us-central1 --data='{"date":"2026-12-21","start":"05:00","end":"07:00"}'
+```
+
+- Jangan jalankan bersamaan dengan `pipeline-daily` (06:00 / 18:00 WIB): keduanya butuh batch Dataproc
+  12 vCPU = seluruh kuota Free Trial, batch kedua ditolak.
+- Subscription `truck-events-pull`: ack deadline 600 detik, retensi 7 hari, `expiration_policy.ttl = ""`
+  (default Google menghapus subscription yang diam 31 hari).
+- Run 29 Des: 11 menit 44 detik, batch Spark 1.540 DCU-detik + 97.500 GB-detik shuffle (±$0,03).
+
 ## Langkah dbt di cloud
 Workflow memanggil `dbt build --selector daily_batch` (`dbt/logistics_dwh/selectors.yml`): semua model kecuali
 turunan `raw_truck_window_5m`, karena bronze stream baru ada di cloud setelah item Pub/Sub. Setelah itu, selector

@@ -126,7 +126,9 @@ Bagian batch jalan di GCP sejak 29 Des 2026 (`infra/`, project Free Trial): run 
 5 menit 26 detik, lalu scheduler dinyalakan. Sejak sore harinya telemetri ikut: Spark `telemetry_daily` yang sama
 jalan di Dataproc Serverless, dan `fct_truck_utilization` batch 28 Des di BigQuery cloud identik dengan Postgres laptop.
 Satu image job dipanggil dengan argumen berbeda per langkah; Workflows menjalankan semuanya berurutan, jadi dbt baru
-mulai setelah telemetri termuat. Garis putus-putus = belum dikerjakan.
+mulai setelah telemetri termuat. Stream truk lewat Pub/Sub dijalankan manual lewat workflow `stream-demo`: Spark tidak
+punya source untuk Pub/Sub standar, jadi pesan dijembatani ke file NDJSON di GCS lalu dibaca skrip streaming yang sama
+dengan laptop. Garis putus-putus = belum dikerjakan.
 ```mermaid
 flowchart LR
     SCH[Cloud Scheduler<br/>06:00 & 18:00 WIB] --> WF[Workflows<br/>hitung tanggal batch sekali]
@@ -137,8 +139,9 @@ flowchart LR
     CR <--> GCS[(GCS<br/>landing, telemetri)]
     DP <--> GCS
     CR -->|load job| B[(BigQuery bronze)] --> S[(silver)] --> Gd[(gold)]
-    PS[[Pub/Sub]] -.-> B
     Gd -.-> LS[Looker Studio]
+    PR[stream-produce] --> PS[[Pub/Sub<br/>truck-events]] --> PL[stream-pull<br/>NDJSON, ack setelah upload] --> GCS
+    GCS -->|stream_truck_events<br/>--source files| DP
     TF{{Terraform}} -. provision .-> GCS & CR & WF & SCH & DP
 ```
 
