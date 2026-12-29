@@ -128,7 +128,7 @@ jalan di Dataproc Serverless, dan `fct_truck_utilization` batch 28 Des di BigQue
 Satu image job dipanggil dengan argumen berbeda per langkah; Workflows menjalankan semuanya berurutan, jadi dbt baru
 mulai setelah telemetri termuat. Stream truk lewat Pub/Sub dijalankan manual lewat workflow `stream-demo`: Spark tidak
 punya source untuk Pub/Sub standar, jadi pesan dijembatani ke file NDJSON di GCS lalu dibaca skrip streaming yang sama
-dengan laptop. Garis putus-putus = belum dikerjakan.
+dengan laptop. Garis putus-putus = Terraform yang membuat resource-nya. Looker Studio dilewati: dashboard tetap Superset.
 ```mermaid
 flowchart LR
     SCH[Cloud Scheduler<br/>06:00 & 18:00 WIB] --> WF[Workflows<br/>hitung tanggal batch sekali]
@@ -139,7 +139,6 @@ flowchart LR
     CR <--> GCS[(GCS<br/>landing, telemetri)]
     DP <--> GCS
     CR -->|load job| B[(BigQuery bronze)] --> S[(silver)] --> Gd[(gold)]
-    Gd -.-> LS[Looker Studio]
     PR[stream-produce] --> PS[[Pub/Sub<br/>truck-events]] --> PL[stream-pull<br/>NDJSON, ack setelah upload] --> GCS
     GCS -->|stream_truck_events<br/>--source files| DP
     TF{{Terraform}} -. provision .-> GCS & CR & WF & SCH & DP
@@ -409,6 +408,6 @@ Hijau = selesai, kuning = persiapan selesai (butuh Free Trial), abu putus-putus 
 4. Tiap klaim di README punya angka dan cara mengulangnya. Kalau tidak bisa diulang, klaimnya dihapus.
 
 ### Belum dikerjakan
-- Fase 6 di GCP: batch harian sudah jalan (29 Des); sisa Pub/Sub, Dataproc Serverless, Looker Studio, demo, `destroy`.
+- Fase 6 di GCP: batch harian, Spark di Dataproc Serverless, dan demo Pub/Sub jalan (29 Des); sisa `destroy` + tag `v0.6-gcp`. Looker Studio dilewati.
 - Silver incremental: menunggu partition, yang menunggu billing.
 - Monitor dari luar Airflow: kalau scheduler mati, belum ada yang memberi tahu hari itu juga.

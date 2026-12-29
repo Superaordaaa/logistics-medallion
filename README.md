@@ -11,7 +11,7 @@ dengan budget **Rp0**.
 ![Dashboard Direct Margin di Superset](docs/img/superset_direct_margin.png)
 *Screenshot 22 Des 2026. Late rate = waktu tempuh melewati target SLA rute (p90 historis, [docs/sla.md](docs/sla.md)).*
 
-**Stack:** Python · Airflow 2.10 · dbt 1.9 · Postgres 16 · BigQuery (sandbox) · Spark 3.5 · Kafka 3.8 · Superset 4.1 · Docker Compose · Prometheus · Grafana · GitHub Actions · Terraform
+**Stack:** Python · Airflow 2.10 · dbt 1.9 · Postgres 16 · BigQuery · Spark 3.5 · Kafka 3.8 · Superset 4.1 · Docker Compose · Prometheus · Grafana · GitHub Actions · Terraform · GCP (Cloud Run Jobs, Workflows, Cloud Scheduler, Dataproc Serverless, Pub/Sub, GCS)
 
 | Fase | Isi | Status |
 |---|---|---|
@@ -20,7 +20,7 @@ dengan budget **Rp0**.
 | 3 | Migrasi ke BigQuery, hasil dicocokkan dengan Postgres | ✅ Selesai |
 | 4 | Optimasi BigQuery: partition/cluster diukur | ✅ Selesai |
 | 5 | Spark batch (telemetri GPS) + Kafka & Structured Streaming | ✅ Selesai |
-| 6 | Full GCP serverless (Cloud Run Jobs, Workflows, Dataproc Serverless, Pub/Sub, Terraform) | 🟡 Batch harian + Spark telemetri + demo stream Pub/Sub jalan di GCP sejak 29 Des (Free Trial); Looker Studio menyusul |
+| 6 | Full GCP serverless (Cloud Run Jobs, Workflows, Dataproc Serverless, Pub/Sub, Terraform) | ✅ Jalan di GCP sejak 29 Des (Free Trial), dibangun dari `terraform apply`. Sisa: `destroy` + tag `v0.6-gcp` |
 | 7 | Production-grade: contracts, lint blocking, runbook, dbt docs publik, alert freshness, SLA per tabel, metrik Grafana | ✅ Selesai (silver incremental ditunda, ADR-0001) |
 
 Detail tiap fase: [docs/PROJECT_PLAN.md](docs/PROJECT_PLAN.md)
@@ -133,6 +133,32 @@ Event truk masuk Kafka, Spark menghitung window 5 menit dengan watermark, hasiln
 Job sengaja di-`docker kill` di tengah batch: restart mengulang batch yang sama dengan offset Kafka yang sama persis,
 hasil akhir cocok dengan kunci jawaban (630 window, 0 kurang/lebih), dan 4 file yatim dari batch yang gagal tidak ikut dimuat.
 Detail: [streaming/README.md](streaming/README.md)
+
+### GCP: pipeline yang sama, serverless, dari `terraform apply`
+
+```
+Cloud Scheduler (06:00 & 18:00 WIB) → Workflows → Cloud Run Jobs: generate → load → telemetry-generate
+                                                 → Dataproc Serverless (Spark telemetry_daily) → telemetry-load → dbt build → BigQuery
+stream-demo (manual):  Pub/Sub → NDJSON di GCS → Spark Structured Streaming di Dataproc Serverless → bronze → dbt
+```
+
+Kode generator, loader, dbt, dan skrip Spark-nya **sama persis** dengan versi laptop; yang berganti cuma orkestrator
+(Airflow → Workflows) dan tempat jalannya. Semua resource (32 blok Terraform: bucket, Artifact Registry, Cloud Run Job,
+2 workflow, scheduler, subnet Dataproc, topic + subscription, service account per peran, budget alert) ada di
+[`infra/`](infra/README.md).
+
+| Run (29 Des 2026) | Durasi | Hasil |
+|---|---|---|
+| Batch harian pertama (batch 28 Des) | 5 m 26 d | bronze → gold BigQuery, `fct_shipment` 122 baris |
+| Batch harian + Spark di Dataproc | 10 m 40 d | `CEK LOLOS` 30/30 truk-hari; `fct_truck_utilization` 28 Des **identik** dengan Postgres laptop (30 truk, 9.370 km, 171,19 jam jalan) |
+| Demo stream Pub/Sub (21 Des 05:00–07:00) | 11 m 44 d | 21.647 event → **630 window**, sama dengan run Kafka di laptop |
+
+- Spark tidak punya source untuk Pub/Sub standar, jadi pesan dijembatani ke file NDJSON di GCS, dengan ack setelah
+  upload. Skrip streaming yang sama membacanya satu file per micro-batch ([streaming/README.md](streaming/README.md#fase-6-cloud-pubsub--gcs--spark-structured-streaming-di-dataproc-serverless)).
+- Workflows belum punya connector Dataproc Batches, jadi batch Spark dipanggil lewat REST API + polling.
+- Biaya per batch Spark ±$0,02–0,03, dipotong dari kredit Free Trial. Budget alert menghitung pemakaian kotor
+  (sebelum kredit), jadi tetap bunyi walau tagihan masih Rp0.
+- Dashboard tetap Superset; Looker Studio dilewati.
 
 ### CI: tiap push dites dari nol
 

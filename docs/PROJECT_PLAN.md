@@ -202,7 +202,8 @@ Eksekusi (Free Trial):
   belum punya connector Dataproc Batches → REST API + polling)
 - [x] Auth via service account bawaan Cloud Run (tanpa file key)
   (3 SA per peran: job, workflow, scheduler; `run.viewer` untuk polling terbukti cukup)
-- [ ] Looker Studio dari dataset `gold`
+- [-] ~~Looker Studio dari dataset `gold`~~ dilewati (29 Des, keputusan Audra): chart harus disusun manual di UI,
+  tidak bisa dibangun ulang dari repo; dashboard tetap Superset (`bi/bootstrap.py`)
 - [ ] (Opsional, singkat) Coba Composer → catat biaya/jam → hapus
 - [ ] Rekam demo, screenshot, `terraform destroy`
 
