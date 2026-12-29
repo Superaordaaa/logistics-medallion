@@ -33,7 +33,7 @@ include/finops/           bq_guard (dry-run), usage (counter + laporan Telegram)
 include/migration/        backfill bronze ke BigQuery, reconcile gold Postgres vs BigQuery
 include/monitoring/       freshness (alert bronze telat), table_sla (SLA gold 06:30 dari run_results dbt build)
 dbt/logistics_dwh/        dbt project, profiles.yml punya target local & bq
-infra/                    Terraform Fase 6 (validate saja, belum di-apply; jangan apply tanpa keputusan Audra)
+infra/                    Terraform Fase 6 (di-apply 29 Des di project Free Trial; apply/destroy tetap keputusan Audra)
 job/                      image Fase 6 (Cloud Run Jobs): Dockerfile + requirements; entrypoint include/job/run.py
 scripts/                  run_local_batch.py (generate+load tanpa Airflow, juga di-mount ke container), gold_fingerprint.sql
 bi/                       Superset (profile compose `bi`): Dockerfile + psycopg2, config, bootstrap.py (dashboard via REST API)

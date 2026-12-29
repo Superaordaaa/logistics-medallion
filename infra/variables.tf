@@ -25,10 +25,16 @@ variable "image_tag" {
   default     = "latest"
 }
 
-variable "budget_amount_usd" {
-  description = "Budget bulanan. Kecil sekali: ini alarm, bukan izin belanja."
+variable "budget_amount" {
+  description = "Budget bulanan dalam budget_currency. Kecil sekali: ini alarm, bukan izin belanja."
   type        = number
   default     = 1
+}
+
+variable "budget_currency" {
+  description = "Harus sama dengan mata uang billing account (Free Trial Indonesia = IDR), kalau tidak API menolak 400."
+  type        = string
+  default     = "USD"
 }
 
 variable "alert_email" {
