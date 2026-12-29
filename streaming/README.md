@@ -89,6 +89,20 @@ pastikan nggak ada event dobel di bronze/silver.
 
 Catatan kuota: batch load per tabel ada batas harian, jadi load tiap 15–30 menit aja, jangan per event.
 
-## Fase 6 (cloud)
-- Kafka → Pub/Sub
-- Spark lokal → Dataproc Serverless (per batch, data di GCS, output via spark-bigquery connector)
+## Fase 6 (cloud): Pub/Sub → GCS → Spark Structured Streaming di Dataproc Serverless
+Spark tidak punya source untuk Pub/Sub standar (connector Pub/Sub Lite sudah dimatikan Google), jadi Pub/Sub
+dijembatani ke file (`include/streaming/pubsub.py`, workflow `stream-demo` di `infra/`):
+
+1. `stream-produce`: jadwal yang sama dengan `producer.py` (event telat & dobel ikut) → topic `truck-events`.
+   Jam kirim simulasi dibawa di field `sent_at`, karena `publish_time` Pub/Sub tidak bisa diatur.
+2. `stream-pull`: tarik semua pesan, urutkan menurut `sent_at`, tulis 1000 event per file NDJSON ke GCS,
+   baru **ack setelah semua file terunggah**. Gagal sebelum ack → Pub/Sub mengirim ulang; dobelnya dibuang Spark.
+3. `stream_truck_events.py --source files`: `maxFilesPerTrigger=1`, jadi 1 file = 1 micro-batch (setara
+   `--max-offsets 1000`). Checkpoint & sink di GCS.
+4. `stream-load` → `bronze.raw_truck_window_5m`, lalu `dbt build --select stg_truck_window_5m+`.
+
+Jaminannya beda dari Kafka: bukan offset, tapi ack setelah tulis + dedupe `event_id` + checkpoint file source.
+
+Hasil 29 Des (21 Des 05:00–07:00): 21.647 event, 22 file, 23 micro-batch, **630 window** seperti run Kafka.
+Event telat > 10 menit yang dibuang watermark 12 dari 47 (Kafka: 11), karena batas micro-batch beda; jadi ping
+18.888 vs 18.894. Keduanya dalam batas kunci jawaban (`check_stream.py` lolos untuk jalur file).

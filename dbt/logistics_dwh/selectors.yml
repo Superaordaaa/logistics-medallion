@@ -1,15 +1,12 @@
 selectors:
-  # Batch harian di GCP (Fase 6): semua kecuali turunan telemetri & stream. Bronze-nya baru ada di cloud
-  # setelah item Dataproc Serverless (raw_truck_daily) dan Pub/Sub (raw_truck_window_5m) jalan.
+  # Batch harian di GCP (Fase 6): semua kecuali turunan stream. raw_truck_daily ada di cloud sejak telemetri
+  # jalan di Dataproc Serverless (29 Des); raw_truck_window_5m menyusul setelah item Pub/Sub.
   - name: daily_batch
     definition:
       union:
         - method: fqn
           value: "*"
         - exclude:
-            - method: source
-              value: bronze.raw_truck_daily
-              children: true
             - method: source
               value: bronze.raw_truck_window_5m
               children: true
