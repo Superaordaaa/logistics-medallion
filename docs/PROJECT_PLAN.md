@@ -182,11 +182,15 @@ Persiapan (masih gratis, sebelum daftar trial):
   Dites dengan emulator `fake-gcs-server`: generate & load di 2 container terpisah → fingerprint gold sama)
 
 Eksekusi (Free Trial):
-- [ ] Daftar Free Trial, `terraform apply`
-- [ ] Workflows: generate → load → dbt build, dijadwal harian
+- [x] Daftar Free Trial, `terraform apply`
+  (29 Des: project baru `logistics-medallion-<tanggal>-<acak>`, 30 resource. Dua jebakan: API Cloud Resource Manager
+  harus di-enable manual sebelum `plan`, dan budget harus pakai mata uang billing account (IDR), lihat `infra/README.md`)
+- [x] Workflows: generate → load → dbt build, dijadwal harian
+  (29 Des: run manual batch 28 Des sukses 5 menit 26 detik, gold 7 tabel; scheduler 06:00 WIB dinyalakan)
 - [ ] Ganti Kafka lokal → **Pub/Sub** (topic + subscription pull, micro-batch tetap)
 - [ ] Job Spark telemetri → **Dataproc Serverless** (bayar per batch, data di GCS, output ke BigQuery via spark-bigquery connector). Jalankan beberapa kali buat demo + catat biaya per run
-- [ ] Auth via service account bawaan Cloud Run (tanpa file key)
+- [x] Auth via service account bawaan Cloud Run (tanpa file key)
+  (3 SA per peran: job, workflow, scheduler; `run.viewer` untuk polling terbukti cukup)
 - [ ] Looker Studio dari dataset `gold`
 - [ ] (Opsional, singkat) Coba Composer → catat biaya/jam → hapus
 - [ ] Rekam demo, screenshot, `terraform destroy`

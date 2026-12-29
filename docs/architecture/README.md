@@ -122,11 +122,11 @@ flowchart LR
 ```
 
 ### v0.6: Full GCP serverless (Fase 6)
-Bagian batch sudah ditulis di `infra/` (lolos `terraform validate` di CI, **belum di-apply**: butuh project dengan
-billing). Satu image job dipanggil tiga kali dengan argumen berbeda. Garis putus-putus = belum dikerjakan.
+Bagian batch jalan di GCP sejak 29 Des 2026 (`infra/`, project Free Trial): run manual batch 28 Des sukses
+5 menit 26 detik, lalu scheduler 06:00 WIB dinyalakan. Satu image job dipanggil tiga kali dengan argumen berbeda. Garis putus-putus = belum dikerjakan.
 ```mermaid
 flowchart LR
-    SCH[Cloud Scheduler<br/>06:00 WIB, dibuat pause] --> WF[Workflows<br/>hitung tanggal batch sekali]
+    SCH[Cloud Scheduler<br/>06:00 WIB] --> WF[Workflows<br/>hitung tanggal batch sekali]
     WF -->|generate| CR[Cloud Run Job<br/>image yang sama]
     WF -->|load| CR
     WF -->|dbt --selector daily_batch| CR
@@ -301,8 +301,8 @@ flowchart LR
 | Rekonsiliasi lintas engine | Semua baris & kolom gold, Postgres vs BigQuery ([migration.md](../migration.md)) | ✅ |
 | Contracts | dbt model contracts di semua model gold (nama + tipe kolom, satu deklarasi untuk 2 engine) | ✅ 22 Des |
 | Lineage | dbt docs di GitHub Pages, dibangun CI dari target lokal (tanpa project ID GCP) | ✅ 22 Des |
-| Biaya | Guard dry-run, `maximum_bytes_billed`, usage counter, budget alert | ✅ (budget alert di Fase 6) |
-| Keamanan | Service account least-privilege; tanpa file key di cloud | Fase 3 ✅ / Fase 6 ditulis (SA per peran, ADC) |
+| Biaya | Guard dry-run, `maximum_bytes_billed`, usage counter, budget alert | ✅ (budget alert aktif 29 Des) |
+| Keamanan | Service account least-privilege; tanpa file key di cloud | Fase 3 ✅ / Fase 6 ✅ (SA per peran, tanpa file key) |
 
 ## 7. Status
 | Versi | Status |
@@ -402,6 +402,6 @@ Hijau = selesai, kuning = persiapan selesai (butuh Free Trial), abu putus-putus 
 4. Tiap klaim di README punya angka dan cara mengulangnya. Kalau tidak bisa diulang, klaimnya dihapus.
 
 ### Belum dikerjakan
-- Fase 6 di GCP (butuh Free Trial): `terraform apply`, Pub/Sub, Dataproc Serverless, Looker Studio, demo, `destroy`.
+- Fase 6 di GCP: batch harian sudah jalan (29 Des); sisa Pub/Sub, Dataproc Serverless, Looker Studio, demo, `destroy`.
 - Silver incremental: menunggu partition, yang menunggu billing.
 - Monitor dari luar Airflow: kalau scheduler mati, belum ada yang memberi tahu hari itu juga.

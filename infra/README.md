@@ -11,10 +11,11 @@ bawaan job (tanpa file key).
 | Cloud Run Job `pipeline` | 3 eksekusi/hari, beberapa menit | bayar per detik, masuk jatah gratis |
 | Workflows + Scheduler | urutan langkah + jadwal 06:00 WIB | jatah gratis (5.000 step/bulan, 3 job scheduler) |
 | Dataset bronze/silver/gold/ops | BigQuery | query dibatasi `maximum_bytes_billed` di dbt |
-| Budget USD 1 + email | alarm 25% / 50% / 100% | gratis |
+| Budget (default USD 1; Free Trial Indonesia: IDR 16.000) + email | alarm 25% / 50% / 100% | gratis |
 
-Status 22 Des 2026: **ditulis & lolos `terraform validate`, belum pernah di-apply.** Apply butuh project dengan
-billing (Free Trial). Daftar trial adalah keputusan pemilik akun; tidak ada langkah di repo ini yang melakukannya.
+Status 29 Des 2026: **sudah di-apply di project Free Trial** (30 resource). Run manual batch 28 Des sukses dalam
+5 menit 26 detik: bronze 4 tabel (123 shipment), silver 7, gold 7 (`fct_shipment` 122 baris,
+`mart_direct_margin_daily` 67). Scheduler dinyalakan setelah run manual sukses; run otomatis pertama 30 Des 06:00 WIB.
 Project BigQuery sandbox (tanpa billing account) **tidak cukup**: Cloud Run, Workflows, Cloud Scheduler, dan
 Artifact Registry menolak di-enable sebelum project terhubung ke billing account (dicek 22 Des di Console).
 
@@ -29,18 +30,25 @@ docker run --rm -v "$PWD/infra:/w" -w /w hashicorp/terraform:1.9 validate
 ```
 
 ## Kalau nanti di-apply (urutan)
-1. `cp terraform.tfvars.example terraform.tfvars`, isi project, billing account, email.
+0. Project baru + billing: `gcloud projects create <id>`, `gcloud billing projects link <id> --billing-account=<akun>`,
+   lalu `gcloud services enable cloudresourcemanager.googleapis.com serviceusage.googleapis.com`
+   (tanpa ini `plan` gagal 403 saat membaca project untuk budget; data source dibaca sebelum API lain di-enable).
+   ADC: `gcloud auth application-default login` + `set-quota-project <id>`.
+1. `cp terraform.tfvars.example terraform.tfvars`, isi project, billing account, email. Mata uang budget harus sama
+   dengan billing account (`gcloud billing accounts describe <akun> --format="value(currencyCode)"`); Free Trial
+   Indonesia = IDR, kalau dibiarkan USD API budget menolak 400.
 2. `terraform apply -target=google_artifact_registry_repository.job` (repo dulu, image belum ada).
 3. Build & push image ke output `image`:
    `docker build -f job/Dockerfile -t <image> . && docker push <image>`
+   Kalau Docker Desktop tidak menemukan `docker-credential-gcloud` (PATH belum ter-update setelah install SDK):
+   `gcloud auth print-access-token | docker login -u oauth2accesstoken --password-stdin https://us-central1-docker.pkg.dev`
 4. `terraform apply` (sisanya). Dataset yang sudah ada: `terraform import 'google_bigquery_dataset.layer["bronze"]' <project>/bronze`.
 5. Uji: `gcloud workflows run pipeline-daily --location us-central1 --data='{"date":"2026-12-21"}'`.
 6. Selesai demo: `terraform destroy`.
 
-## Belum teruji sampai apply
-- Binding `roles/run.viewer` untuk SA workflow (polling operasi Cloud Run Job): dugaan, bukan hasil uji.
-- Budget butuh izin di billing account untuk identitas yang menjalankan Terraform (provider sudah diberi
-  `billing_project` + `user_project_override`, kemungkinan tetap perlu dicek saat apply).
+## Terbukti saat apply (29 Des 2026)
+- Binding `roles/run.viewer` untuk SA workflow cukup untuk polling operasi Cloud Run Job (run manual sukses).
+- Budget berhasil dibuat dengan identitas pemilik billing account (ADC + quota project).
 - Jalankan workflow manual **selalu dengan `--data`** (mis. `--data='{}'`): tanpa argumen, `args` bernilai null.
 
 ## Langkah dbt di cloud

@@ -2,3 +2,6 @@
 project_id      = "logistics-medallion-xxxx"
 billing_account = "XXXXXX-XXXXXX-XXXXXX"
 alert_email     = "kamu@example.com"
+# Mata uang budget harus sama dengan billing account (cek: gcloud billing accounts describe <id> --format="value(currencyCode)")
+# budget_currency = "IDR"
+# budget_amount   = 16000

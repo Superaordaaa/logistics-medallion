@@ -20,7 +20,7 @@ dengan budget **Rp0**.
 | 3 | Migrasi ke BigQuery, hasil dicocokkan dengan Postgres | ✅ Selesai |
 | 4 | Optimasi BigQuery: partition/cluster diukur | ✅ Selesai |
 | 5 | Spark batch (telemetri GPS) + Kafka & Structured Streaming | ✅ Selesai |
-| 6 | Full GCP serverless (Cloud Run Jobs, Workflows, Terraform) | 🟡 Kode siap & lolos CI, belum di-deploy (butuh billing) |
+| 6 | Full GCP serverless (Cloud Run Jobs, Workflows, Terraform) | 🟡 Batch harian jalan di GCP sejak 29 Des (Free Trial); Pub/Sub, Dataproc, Looker Studio menyusul |
 | 7 | Production-grade: contracts, lint blocking, runbook, dbt docs publik, alert freshness, SLA per tabel, metrik Grafana | ✅ Selesai (silver incremental ditunda, ADR-0001) |
 
 Detail tiap fase: [docs/PROJECT_PLAN.md](docs/PROJECT_PLAN.md)
@@ -250,7 +250,7 @@ dbt/logistics_dwh/  profiles.yml (target local & bq), macros portable, models si
 spark/              job PySpark: telemetry_daily, stream_truck_events, benchmark
 streaming/          producer Kafka + catatan streaming
 job/                Dockerfile image Fase 6
-infra/              Terraform Fase 6 (lolos validate, belum di-apply)
+infra/              Terraform Fase 6 (di-apply 29 Des di project Free Trial)
 sql/init/           bikin db `dwh` + schema bronze/silver/gold di Postgres
 bi/                 Superset: Dockerfile, config, bootstrap.py (bikin dashboard via API)
 monitoring/         statsd mapping, Prometheus, Grafana (datasource + dashboard di-provision)
