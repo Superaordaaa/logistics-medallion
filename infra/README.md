@@ -15,7 +15,9 @@ bawaan job (tanpa file key).
 
 Status 29 Des 2026: **sudah di-apply di project Free Trial** (30 resource). Run manual batch 28 Des sukses dalam
 5 menit 26 detik: bronze 4 tabel (123 shipment), silver 7, gold 7 (`fct_shipment` 122 baris,
-`mart_direct_margin_daily` 67). Scheduler dinyalakan setelah run manual sukses; run otomatis pertama 30 Des 06:00 WIB.
+`mart_direct_margin_daily` 67). Scheduler dinyalakan setelah run manual sukses. Di project demo jadwalnya `0 6,18 * * *` (override
+`schedule` di `terraform.tfvars`; default repo tetap 06:00). Workflow selalu memproses batch kemarin WIB, jadi run
+18:00 = rerun batch yang sama: bukti idempotency harian di cloud (bronze append-only, silver dedupe, gold sama).
 Project BigQuery sandbox (tanpa billing account) **tidak cukup**: Cloud Run, Workflows, Cloud Scheduler, dan
 Artifact Registry menolak di-enable sebelum project terhubung ke billing account (dicek 22 Des di Console).
 
