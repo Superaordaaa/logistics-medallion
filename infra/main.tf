@@ -234,6 +234,9 @@ resource "google_billing_budget" "monthly" {
 
   budget_filter {
     projects = ["projects/${data.google_project.this.number}"]
+    # Hitung pemakaian kotor. Default-nya (INCLUDE_ALL_CREDITS) memotong kredit Free Trial dulu, jadi selama
+    # kredit masih ada angkanya Rp0 dan alarm tidak pernah bunyi walaupun kredit terkuras.
+    credit_types_treatment = "EXCLUDE_ALL_CREDITS"
   }
   amount {
     specified_amount {

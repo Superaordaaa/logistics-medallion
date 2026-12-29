@@ -12,7 +12,7 @@ bawaan job (tanpa file key).
 | Workflows + Scheduler | urutan langkah + jadwal 06:00 WIB | jatah gratis (5.000 step/bulan, 3 job scheduler) |
 | Dataset bronze/silver/gold/ops | BigQuery | query dibatasi `maximum_bytes_billed` di dbt |
 | Dataproc Serverless | Spark telemetri, 1 batch per run (12 vCPU, ±3 menit) | ±$0,02/batch dari kredit |
-| Budget (default USD 1; Free Trial Indonesia: IDR 16.000) + email | alarm 25% / 50% / 100% | gratis |
+| Budget (default USD 1; Free Trial Indonesia: IDR 16.000) + email | alarm 25% / 50% / 100% dari pemakaian kotor (`EXCLUDE_ALL_CREDITS`: kredit trial tidak dipotong dulu, jadi alarm tetap bunyi) | gratis |
 
 Status 29 Des 2026: **sudah di-apply di project Free Trial** (30 resource). Run manual batch 28 Des sukses dalam
 5 menit 26 detik: bronze 4 tabel (123 shipment), silver 7, gold 7 (`fct_shipment` 122 baris,
