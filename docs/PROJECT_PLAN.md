@@ -188,7 +188,12 @@ Eksekusi (Free Trial):
 - [x] Workflows: generate → load → dbt build, dijadwal harian
   (29 Des: run manual batch 28 Des sukses 5 menit 26 detik, gold 7 tabel; scheduler 06:00 WIB dinyalakan)
 - [ ] Ganti Kafka lokal → **Pub/Sub** (topic + subscription pull, micro-batch tetap)
-- [ ] Job Spark telemetri → **Dataproc Serverless** (bayar per batch, data di GCS, output ke BigQuery via spark-bigquery connector). Jalankan beberapa kali buat demo + catat biaya per run
+- [x] Job Spark telemetri → **Dataproc Serverless** (bayar per batch, data di GCS, output ke BigQuery via spark-bigquery connector). Jalankan beberapa kali buat demo + catat biaya per run
+  (29 Des: output tetap Parquet di GCS lalu `telemetry-load` di Cloud Run, bukan spark-bigquery connector, supaya
+  bronze tetap dapat kolom metadata ADR-0001 dan skripnya sama persis dengan versi laptop. Batch 28 Des: `CEK LOLOS`
+  30/30, `fct_truck_utilization` cloud = Postgres laptop (30 truk, 9.370 km, 171,19 jam jalan). Satu batch 1.256
+  DCU-detik + 79.500 GB-detik shuffle, ±$0,02 dari kredit. Kuota trial 12 vCPU = ukuran minimum batch. Workflows
+  belum punya connector Dataproc Batches → REST API + polling)
 - [x] Auth via service account bawaan Cloud Run (tanpa file key)
   (3 SA per peran: job, workflow, scheduler; `run.viewer` untuk polling terbukti cukup)
 - [ ] Looker Studio dari dataset `gold`

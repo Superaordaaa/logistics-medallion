@@ -123,19 +123,23 @@ flowchart LR
 
 ### v0.6: Full GCP serverless (Fase 6)
 Bagian batch jalan di GCP sejak 29 Des 2026 (`infra/`, project Free Trial): run manual batch 28 Des sukses
-5 menit 26 detik, lalu scheduler 06:00 WIB dinyalakan. Satu image job dipanggil tiga kali dengan argumen berbeda. Garis putus-putus = belum dikerjakan.
+5 menit 26 detik, lalu scheduler dinyalakan. Sejak sore harinya telemetri ikut: Spark `telemetry_daily` yang sama
+jalan di Dataproc Serverless, dan `fct_truck_utilization` batch 28 Des di BigQuery cloud identik dengan Postgres laptop.
+Satu image job dipanggil dengan argumen berbeda per langkah; Workflows menjalankan semuanya berurutan, jadi dbt baru
+mulai setelah telemetri termuat. Garis putus-putus = belum dikerjakan.
 ```mermaid
 flowchart LR
-    SCH[Cloud Scheduler<br/>06:00 WIB] --> WF[Workflows<br/>hitung tanggal batch sekali]
-    WF -->|generate| CR[Cloud Run Job<br/>image yang sama]
-    WF -->|load| CR
-    WF -->|dbt --selector daily_batch| CR
-    CR <--> GCS[(GCS landing<br/>hapus 30 hari)]
+    SCH[Cloud Scheduler<br/>06:00 & 18:00 WIB] --> WF[Workflows<br/>hitung tanggal batch sekali]
+    WF -->|1 generate, 2 load| CR[Cloud Run Job<br/>image yang sama]
+    WF -->|3 telemetry-generate| CR
+    WF -->|4 batch Spark| DP[Dataproc Serverless<br/>telemetry_daily --check]
+    WF -->|5 telemetry-load, 6 dbt| CR
+    CR <--> GCS[(GCS<br/>landing, telemetri)]
+    DP <--> GCS
     CR -->|load job| B[(BigQuery bronze)] --> S[(silver)] --> Gd[(gold)]
-    DP[Dataproc Serverless<br/>Spark telemetri] -.-> B
     PS[[Pub/Sub]] -.-> B
     Gd -.-> LS[Looker Studio]
-    TF{{Terraform}} -. provision .-> GCS & CR & WF & SCH
+    TF{{Terraform}} -. provision .-> GCS & CR & WF & SCH & DP
 ```
 
 ### v1.0: Production-grade (Fase 7)
